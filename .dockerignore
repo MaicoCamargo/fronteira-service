@@ -4,3 +4,6 @@ node_modules
 tests
 TODO.md
 dist
+
+.env
+.git
