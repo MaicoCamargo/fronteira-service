@@ -59,6 +59,7 @@ jobs:
           # tests/ci/schema.sql e o pg_dump --schema-only do banco de teste (sem as linhas "\")
           PGHOST=postgres PGUSER=postgres PGPASSWORD=postgres PGDATABASE=new_fronteira_test node -e "const c = new (require('pg').Client)(); c.connect().then(() => c.query(require('fs').readFileSync('tests/ci/schema.sql', 'utf8'))).then(() => c.query('ALTER SEQUENCE public.servico_id_servico_seq RESTART WITH 1000')).then(() => c.end())"
           # forceExit: ha conexoes abertas que impedem o Jest de sair
+          node tests/ci/auth-stub.js > /dev/null 2>&1 &
           npm run test:ci -- --forceExit
 
       - name: Login no registry
