@@ -55,7 +55,8 @@ jobs:
           npm ci
           # tests/ci/schema.sql e o pg_dump --schema-only do banco de teste (sem as linhas "\")
           PGHOST=postgres PGUSER=postgres PGPASSWORD=postgres PGDATABASE=new_fronteira_test node -e "const c = new (require('pg').Client)(); c.connect().then(() => c.query(require('fs').readFileSync('tests/ci/schema.sql', 'utf8'))).then(() => c.end())"
-          npm run test:ci
+          # forceExit: ha conexoes abertas que impedem o Jest de sair
+          npm run test:ci -- --forceExit
 
       - name: Login no registry
         run: echo "${{ secrets.REGISTRY_TOKEN }}" | docker login $REGISTRY -u maicocamargo.dev --password-stdin
