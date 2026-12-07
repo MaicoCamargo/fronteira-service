@@ -45,6 +45,8 @@ jobs:
           REDIS_URL: redis://redis:6379
           # o 6.0 padrao nao tem binario para as distros novas do runner
           MONGOMS_VERSION: 7.0.14
+          # os testes comparam datas no fuso de Brasilia
+          TZ: America/Sao_Paulo
           DB_POSTGRES_HOST: postgres
           DB_POSTGRES_PASSWORD: postgres
           CLIENT_ID_NEW_FRONTEIRA: new-fronteira-service-client-id
@@ -53,8 +55,9 @@ jobs:
           SCHEMA_CONVENCAO: convencao
         run: |
           npm ci
+          # os mocks inserem ids fixos, entao o contador de servico comeca adiante
           # tests/ci/schema.sql e o pg_dump --schema-only do banco de teste (sem as linhas "\")
-          PGHOST=postgres PGUSER=postgres PGPASSWORD=postgres PGDATABASE=new_fronteira_test node -e "const c = new (require('pg').Client)(); c.connect().then(() => c.query(require('fs').readFileSync('tests/ci/schema.sql', 'utf8'))).then(() => c.end())"
+          PGHOST=postgres PGUSER=postgres PGPASSWORD=postgres PGDATABASE=new_fronteira_test node -e "const c = new (require('pg').Client)(); c.connect().then(() => c.query(require('fs').readFileSync('tests/ci/schema.sql', 'utf8'))).then(() => c.query('ALTER SEQUENCE public.servico_id_servico_seq RESTART WITH 1000')).then(() => c.end())"
           # forceExit: ha conexoes abertas que impedem o Jest de sair
           npm run test:ci -- --forceExit
 
