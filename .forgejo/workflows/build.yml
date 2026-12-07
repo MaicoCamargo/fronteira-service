@@ -26,6 +26,13 @@ jobs:
     services:
       redis:
         image: redis:7-alpine
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: new_fronteira_test
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-retries 30
     steps:
       - uses: actions/checkout@v4
 
@@ -38,8 +45,16 @@ jobs:
           REDIS_URL: redis://redis:6379
           # o 6.0 padrao nao tem binario para as distros novas do runner
           MONGOMS_VERSION: 7.0.14
+          DB_POSTGRES_HOST: postgres
+          DB_POSTGRES_PASSWORD: postgres
+          CLIENT_ID_NEW_FRONTEIRA: new-fronteira-service-client-id
+          SCHEMA_NEW_FRONTEIRA: new_fronteira
+          CLIENT_ID_CONVENCAO: convencao-client-id
+          SCHEMA_CONVENCAO: convencao
         run: |
           npm ci
+          # tests/ci/schema.sql e o pg_dump --schema-only do banco de teste (sem as linhas "\")
+          PGHOST=postgres PGUSER=postgres PGPASSWORD=postgres PGDATABASE=new_fronteira_test node -e "const c = new (require('pg').Client)(); c.connect().then(() => c.query(require('fs').readFileSync('tests/ci/schema.sql', 'utf8'))).then(() => c.end())"
           npm run test:ci
 
       - name: Login no registry
