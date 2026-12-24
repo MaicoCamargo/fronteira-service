@@ -10,7 +10,7 @@ export class EnderecoPgRepository implements SaveEnderecoRepository, LoadEnderec
     }
 
     async loadById(id: number): Promise<DbEnderecoModel> {
-        const result: any = await KnexHelper.forTenant().table('endereco').where({ id_endereco: id });
+        const result: DbEnderecoModel[] = await KnexHelper.forTenant().table('endereco').where({ id_endereco: id });
         if (result.length <= 0) return null;
         const map = mapper(result);
         return {

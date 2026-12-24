@@ -1,4 +1,4 @@
-import axios, { AxiosError, AxiosInstance, AxiosResponse, HttpStatusCode } from 'axios';
+import axios, { AxiosError, AxiosRequestConfig, AxiosInstance, AxiosResponse, HttpStatusCode } from 'axios';
 import http from 'node:http';
 import https from 'node:https';
 import { IntegrationError } from '@/presentation/errors/integration-error';
@@ -34,7 +34,11 @@ export class AxiosHelper {
                     return { content: null };
                 }
                 // Manipulação de erro
-                console.error(error);
+                console.error(
+                    `[${error.config?.method?.toUpperCase()} ${error.config?.baseURL}${error.config?.url}] ${
+                        error.message
+                    }`
+                );
                 throw await Promise.reject(
                     new IntegrationError(error.response?.status, error.stack, error.response?.data)
                 );
@@ -49,27 +53,27 @@ export class AxiosHelper {
         return this.instances[host];
     }
 
-    async get<T = any>(url: string, queryParams?: any, config?: any): Promise<Wrapper<T>> {
+    async get<T = any>(url: string, queryParams?: object, config?: AxiosRequestConfig): Promise<Wrapper<T>> {
         return await this.axiosInstance.get(url + this.queryParams(queryParams), config);
     }
 
-    async post<T = any>(url: string, data: any, config?: any): Promise<T> {
+    async post<T = any>(url: string, data: unknown, config?: AxiosRequestConfig): Promise<T> {
         return await this.axiosInstance.post(url, data, config);
     }
 
-    async put<T = any>(url: string, data: any, config?: any): Promise<T> {
+    async put<T = any>(url: string, data: unknown, config?: AxiosRequestConfig): Promise<T> {
         return await this.axiosInstance.put(url, data, config);
     }
 
-    async patch<T = any>(url: string, data?: any, config?: any): Promise<T> {
+    async patch<T = any>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
         return await this.axiosInstance.patch(url, data, config);
     }
 
-    async delete<T = any>(url: string, config?: any): Promise<T> {
+    async delete<T = any>(url: string, config?: AxiosRequestConfig): Promise<T> {
         return await this.axiosInstance.delete(url, config);
     }
 
-    private queryParams(params: Object): string {
+    private queryParams(params: object): string {
         if (!params) {
             return '';
         }

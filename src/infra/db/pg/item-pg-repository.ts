@@ -1,3 +1,4 @@
+import { Knex } from 'knex';
 import { DbItemsDbFilter, LoadItensRepository } from '@/data/protocols/db/item/load-itens-repository';
 import { Wrapper } from '@/main/protocols/http-wrapper';
 import { DbItemModel } from '@/data/models/db-item-model';
@@ -19,16 +20,16 @@ export class ItemPgRepository
         DeleteItemRepository
 {
     async load(filters?: Filter<DbItemsDbFilter>): Promise<Wrapper<DbItemModel[]>> {
-        let query: any;
+        let query: Knex.QueryBuilder;
         if (filters?.params) {
             query = KnexHelper.forTenant().table('item').returning(['id_peca', 'marca', 'valor', 'nome']);
             if (filters.params.label) {
-                query.andWhereILike('nome', `%${filters.params.label}%`);
+                query = query.andWhereILike('nome', `%${filters.params.label}%`);
             }
         } else {
             query = KnexHelper.forTenant().table('item').returning(['id_peca', 'marca', 'valor', 'nome']);
         }
-        query.orderBy('nome');
+        query = query.orderBy('nome');
         return await knexPaginateAdapter(query, filters?.pageFilter);
     }
 

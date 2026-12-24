@@ -1,3 +1,4 @@
+import { Knex } from 'knex';
 import { LoadServicosDbFilter, LoadServicosRepository } from '@/data/protocols/db/servico/load-servicos-repository';
 import { Wrapper } from '@/main/protocols/http-wrapper';
 import { DbServicoModel } from '@/data/models/db-servico-model';
@@ -20,7 +21,7 @@ export class ServicoPgRepository
         LoadOrderByIdRepository
 {
     async load(filters?: Filter<LoadServicosDbFilter>): Promise<Wrapper<DbServicoModel[]>> {
-        let query: any;
+        let query: Knex.QueryBuilder;
         if (filters?.params) {
             query = KnexHelper.forTenant()
                 .table('servico')
@@ -37,11 +38,11 @@ export class ServicoPgRepository
                 .whereNull('dh_exclusion');
             if (filters.params.startDate) {
                 const startOfDay = `${MomentAdapter.format(filters.params.startDate)}T00:00:00.000Z`;
-                query.andWhere('data', '>=', startOfDay);
+                query = query.andWhere('data', '>=', startOfDay);
             }
             if (filters.params.endDate) {
                 const endOfDay = `${MomentAdapter.format(filters.params.endDate)}T23:59:59.599Z`;
-                query.andWhere('data', '<=', endOfDay);
+                query = query.andWhere('data', '<=', endOfDay);
             }
             if (filters.params.clientes) {
                 const carroQuery = await KnexHelper.forTenant()
@@ -50,7 +51,7 @@ export class ServicoPgRepository
                     .whereNull('dh_exclusion')
                     .returning('carro_id');
                 const carros = carroQuery.map((row) => row.carro_id);
-                query.andWhere('carro_id', 'in', carros);
+                query = query.andWhere('carro_id', 'in', carros);
             }
             if (filters.params.cliente) {
                 const clienteQuery = await KnexHelper.forTenant()
@@ -59,7 +60,7 @@ export class ServicoPgRepository
                     .andWhereILike('nome', `%${filters.params.cliente}%`)
                     .select('cliente_carro.carro_id');
                 const carros = clienteQuery.map((row) => row.carro_id);
-                query.andWhere('carro_id', 'in', carros);
+                query = query.andWhere('carro_id', 'in', carros);
             }
             if (filters.params.placa) {
                 const carroQuery = await KnexHelper.forTenant()
@@ -68,7 +69,7 @@ export class ServicoPgRepository
                     .andWhereILike('placa', `%${filters.params.placa}%`)
                     .select('carro_id');
                 const carros = carroQuery.map((row) => row.carro_id);
-                query.andWhere('carro_id', 'in', carros);
+                query = query.andWhere('carro_id', 'in', carros);
             }
             if (filters.params.modelo) {
                 const carroQuery = await KnexHelper.forTenant()
@@ -77,10 +78,10 @@ export class ServicoPgRepository
                     .andWhereILike('modelo', `%${filters.params.modelo}%`)
                     .select('id_carro');
                 const carros = carroQuery.map((row) => row.id_carro);
-                query.andWhere('carro_id', 'in', carros);
+                query = query.andWhere('carro_id', 'in', carros);
             }
             if (filters.params.code) {
-                query.andWhere({ codigo: filters.params.code });
+                query = query.andWhere({ codigo: filters.params.code });
             }
         } else {
             query = KnexHelper.forTenant()
@@ -97,7 +98,7 @@ export class ServicoPgRepository
                 ])
                 .whereNull('dh_exclusion');
         }
-        query.orderBy('data', 'desc');
+        query = query.orderBy('data', 'desc');
         return await knexPaginateAdapter(query, filters?.pageFilter);
     }
 
@@ -125,7 +126,7 @@ export class ServicoPgRepository
 
     async loadById(id_servico: number): Promise<DbServicoModel> {
         const query = await KnexHelper.forTenant()
-            .table('servico')
+            .table<DbServicoModel>('servico')
             .select(['id_servico', 'valor', 'descricao', 'data', 'quilometragem', 'last_updated', 'carro_id', 'codigo'])
             .where({ id_servico });
         return mapper(query);

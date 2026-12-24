@@ -1,3 +1,4 @@
+import { Knex } from 'knex';
 import { LoadClientesDbFilter, LoadClientesRepository } from '@/data/protocols/db/cliente/load-clientes-repository';
 import { DbClienteModel } from '@/data/models/db-cliente-model';
 import { KnexHelper } from '@/infra/db/pg/helpers/knex-helper';
@@ -21,21 +22,21 @@ export class ClientePgRepository
         LoadClienteByIdServicoRepository
 {
     async load(filters?: Filter<LoadClientesDbFilter>): Promise<Wrapper<DbClienteModel[]>> {
-        let query: any;
+        let query: Knex.QueryBuilder;
         if (filters?.params) {
             query = KnexHelper.forTenant().table('cliente').whereNull('dh_exclusion');
             if (filters.params.nome) {
-                query.andWhereILike('nome', `%${filters.params.nome}%`);
+                query = query.andWhereILike('nome', `%${filters.params.nome}%`);
             }
         } else {
             query = KnexHelper.forTenant().table('cliente').whereNull('dh_exclusion');
         }
-        query.orderBy('nome');
+        query = query.orderBy('nome');
         return await knexPaginateAdapter(query, filters?.pageFilter);
     }
 
     async save(model: AddClienteModel): Promise<DbClienteModel> {
-        const result: any = await KnexHelper.forTenant().table('cliente').insert(model).returning('*');
+        const result: DbClienteModel[] = await KnexHelper.forTenant().table('cliente').insert(model).returning('*');
         const map = mapper(result);
         return {
             id_cliente: map.id_cliente,
@@ -48,7 +49,7 @@ export class ClientePgRepository
     }
 
     async loadById(id: number): Promise<DbClienteModel> {
-        const result: any = await KnexHelper.forTenant()
+        const result: DbClienteModel[] = await KnexHelper.forTenant()
             .table('cliente')
             .where({ id_cliente: id })
             .whereNull('dh_exclusion');
@@ -65,7 +66,7 @@ export class ClientePgRepository
     }
 
     async update(model: UpdateClienteModel): Promise<DbClienteModel> {
-        const result: any = await KnexHelper.forTenant()
+        const result: DbClienteModel[] = await KnexHelper.forTenant()
             .table('cliente')
             .where({ id_cliente: model.id_cliente })
             .update({ last_updated: new Date(), cpf: model.cpf, nome: model.nome, telefone: model.telefone })

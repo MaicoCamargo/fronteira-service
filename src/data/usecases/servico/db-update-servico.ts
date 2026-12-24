@@ -126,15 +126,15 @@ export class DbUpdateServico implements UpdateServico {
             const updated = await this.updateIncludedItemRepository.update(model);
             if (!updated) {
                 const saved = await this.saveIncludedItensRepository.save([model]);
-                saved.map((item) =>
-                    includedItemModelList.push({
-                        valor: item.valor_por_unidade,
-                        total: item.valor_total,
-                        marca: item.marca,
-                        id: item.peca_id,
-                        nome: item.nome,
-                        quantidade: item.quantidade
-                    })
+                includedItemModelList.push(
+                    ...saved.map((savedItem) => ({
+                        valor: savedItem.valor_por_unidade,
+                        total: savedItem.valor_total,
+                        marca: savedItem.marca,
+                        id: savedItem.peca_id,
+                        nome: savedItem.nome,
+                        quantidade: savedItem.quantidade
+                    }))
                 );
             } else {
                 includedItemModelList.push(item);

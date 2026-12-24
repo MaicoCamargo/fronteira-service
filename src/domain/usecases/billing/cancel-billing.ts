@@ -1,3 +1,3 @@
 export interface CancelBilling {
-    cancel: (params: any) => Promise<void>;
+    cancel: (code: string) => Promise<void>;
 }
