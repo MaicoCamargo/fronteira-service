@@ -14,6 +14,8 @@ import { BillingModel } from '@/domain/models/billing-model';
 import { LoadBillingByOrderIdIntegration } from '@/data/protocols/client/billing-service/load-billing-by-order-id-integration';
 import { GetCacheRepository } from '@/data/protocols/cache/get-cache-repository';
 import { SetCacheRepository } from '@/data/protocols/cache/set-cache-repository';
+import { SERVICO_LIST_CACHE_KEY } from './servico-cache-key';
+import { toCarroModel, toMechanicModel } from '@/data/mappers/servico-mappers';
 
 export class DbLoadServicos implements LoadServicos {
     constructor(
@@ -69,14 +71,7 @@ export class DbLoadServicos implements LoadServicos {
     private async loadCarroById(id: number): Promise<CarroModel> {
         const model = await this.loadCarroByIdRepository.loadById({ id_carro: id });
         if (!model) return null;
-        return {
-            id: model.id_carro,
-            quilometragem: model.quilometragem,
-            ano: model.ano,
-            modelo: model.modelo,
-            placa: model.placa,
-            cor: model.cor
-        };
+        return toCarroModel(model);
     }
 
     private async loadItens(servicoId: number): Promise<IncludedItemModel[]> {
@@ -102,10 +97,7 @@ export class DbLoadServicos implements LoadServicos {
 
     private async loadMechanics(servicoId: number): Promise<MechanicModel[]> {
         const wrapper = await this.loadMechanicsByIdServicoRepository.loadByIdServico(servicoId);
-        return wrapper.content.map((dbMechanicModel) => ({
-            id: dbMechanicModel.id_mecanico,
-            name: dbMechanicModel.firstName
-        }));
+        return wrapper.content.map(toMechanicModel);
     }
 
     private async loadBillingByOrderId(servicoId: number): Promise<BillingModel> {
@@ -127,6 +119,6 @@ export class DbLoadServicos implements LoadServicos {
 
     private generateCacheKey(params?: LoadServicosParams): string {
         const paramString = params ? JSON.stringify(params) : 'no-params';
-        return `orders::list:${paramString}`;
+        return `${SERVICO_LIST_CACHE_KEY}:${paramString}`;
     }
 }

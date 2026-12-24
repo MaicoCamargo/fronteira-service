@@ -17,19 +17,12 @@ import { UpdateServiceMechanicsRepository } from '@/data/protocols/db/mechanic/u
 import { UpdateCarroRepository } from '@/data/protocols/db/carro/update-carro-repository';
 import { CancelBillingIntegration } from '@/data/protocols/client/billing-service/cancel-billing-integration';
 import { BillingModel } from '@/domain/models/billing-model';
-import {
-    SaveSimpleBillingIntegration,
-    SaveSimpleBillingIntegrationModel
-} from '@/data/protocols/client/billing-service/save-simple-billing-integration';
-import { ENV } from '@/main/config/env';
-import { ProfileModel } from '@/domain/models/profile-model';
-import { LoadAuthDetailIntegration } from '@/data/protocols/client/auth-service/load-auth-detail-integration';
-import { LoadProfileByUsernameRepository } from '@/data/protocols/db/profile/load-profile-by-username-repository';
+import { SaveServicoBilling } from '@/data/protocols/servico/save-servico-billing';
+import { toCarroModel, toMechanicModel } from '@/data/mappers/servico-mappers';
+import { SERVICO_LIST_CACHE_KEY } from './servico-cache-key';
 import { ScanAndDeleteCacheRepository } from '@/data/protocols/cache/scan-and-delete-cache-repository';
-import { RequestScopeRepository } from '@/data/protocols/scope/request-scope-repository';
 
 export class DbUpdateServico implements UpdateServico {
-    private readonly LIST_CACHE_KEY: string = 'orders::list';
     constructor(
         private readonly updateServicoRepository: UpdateServicoRepository,
         private readonly loadClienteByIdServicoRepository: LoadClienteByIdServicoRepository,
@@ -42,11 +35,8 @@ export class DbUpdateServico implements UpdateServico {
         private readonly updateServiceMechanicsRepository: UpdateServiceMechanicsRepository,
         private readonly updateCarroRepository: UpdateCarroRepository,
         private readonly cancelBillingIntegration: CancelBillingIntegration,
-        private readonly saveSimpleBillingIntegration: SaveSimpleBillingIntegration,
-        private readonly loadAuthDetailIntegration: LoadAuthDetailIntegration,
-        private readonly loadProfileByUsernameRepository: LoadProfileByUsernameRepository,
-        private readonly scanAndDeleteCacheRepository: ScanAndDeleteCacheRepository,
-        private readonly requestScopeRepository: RequestScopeRepository
+        private readonly saveServicoBilling: SaveServicoBilling,
+        private readonly scanAndDeleteCacheRepository: ScanAndDeleteCacheRepository
     ) {}
 
     async update(params: UpdateServicoParams): Promise<ServicoModel> {
@@ -60,12 +50,12 @@ export class DbUpdateServico implements UpdateServico {
         const itens = await this.updateIncludedItens(params.itens, params.id);
         const updated = await this.updateServicoRepository.update(model);
         await this.updateNotaFiscalRepository.update(model.id_servico, params.nota);
-        const carro = await this.quilometragem(model.carro_id, model.quilometragem);
+        const carro = await this.updateCarroQuilometragem(model.carro_id, model.quilometragem);
         const cliente = await this.loadCliente(updated.id_servico);
         if (params.billing) {
             await this.cancelBillingIntegration.cancel(params.billing.code);
         }
-        await this.scanAndDeleteCacheRepository.scanAndDelete(this.LIST_CACHE_KEY);
+        await this.scanAndDeleteCacheRepository.scanAndDelete(SERVICO_LIST_CACHE_KEY);
         return {
             id: updated.id_servico,
             valor: updated.valor,
@@ -82,16 +72,9 @@ export class DbUpdateServico implements UpdateServico {
         };
     }
 
-    private async quilometragem(carro: number, quilometragem: number): Promise<CarroModel> {
-        const model = await this.updateCarroRepository.update({ id_carro: carro, quilometragem });
-        return {
-            id: model.id_carro,
-            modelo: model.modelo,
-            placa: model.placa,
-            ano: model.ano,
-            cor: model.cor,
-            quilometragem: model.quilometragem
-        };
+    private async updateCarroQuilometragem(carroId: number, quilometragem: number): Promise<CarroModel> {
+        const model = await this.updateCarroRepository.update({ id_carro: carroId, quilometragem });
+        return toCarroModel(model);
     }
 
     private async loadCliente(servicoId: number): Promise<{ nome: string; id: number }> {
@@ -142,54 +125,15 @@ export class DbUpdateServico implements UpdateServico {
 
     private async updateMechanics(servicoId: number, mechanics: number[]): Promise<MechanicModel[]> {
         const dbMechanicModels = await this.updateServiceMechanicsRepository.update(servicoId, mechanics);
-        return dbMechanicModels.map((value) => ({
-            id: value.id_mecanico,
-            name: value.firstName
-        }));
+        return dbMechanicModels.map(toMechanicModel);
     }
 
     private async saveBilling(order: UpdateServicoParams): Promise<BillingModel> {
-        const profile = await this.loadAuthDetail();
-        const billing: SaveSimpleBillingIntegrationModel = {
-            service: Number(ENV.SERVICE.ID),
-            user: profile.id,
-            name: `Fronteira service:${order.cliente.id}:${order.carro.id}:${order.valor}`,
-            order: String(order.id),
-            amount: order.valor,
-            payments: []
-        };
-        const wrapper = await this.saveSimpleBillingIntegration.save(billing);
-        const saved = wrapper.content;
-        return {
-            id: saved.id,
-            name: saved.name,
-            order: String(order.id),
-            description: saved.description,
-            amount: saved.amount,
-            createdAt: saved.createdAt,
-            payments: saved.payments.map((payment) => ({
-                id: payment.id,
-                status: payment.status,
-                type: payment.type,
-                value: payment.value,
-                expirationDate: payment.expirationDate,
-                installment: payment.installment
-            })),
-            status: saved.status,
-            code: saved.code
-        };
-    }
-
-    private async loadAuthDetail(): Promise<ProfileModel> {
-        const jwt = this.requestScopeRepository.getStore().authorization;
-        const authDetailWrapper = await this.loadAuthDetailIntegration.load(jwt);
-        const dbProfileModel = await this.loadProfileByUsernameRepository.loadByUsername(
-            authDetailWrapper.content.username
-        );
-        return {
-            ...dbProfileModel,
-            id: dbProfileModel.id_profile,
-            positions: []
-        };
+        return await this.saveServicoBilling.save({
+            servicoId: order.id,
+            clienteId: order.cliente.id,
+            carroId: order.carro.id,
+            valor: order.valor
+        });
     }
 }

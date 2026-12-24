@@ -29,25 +29,12 @@ import {
 } from '@/data/protocols/db/mechanic/save-service-mechanics-repository';
 import { UpdateCarroRepository } from '@/data/protocols/db/carro/update-carro-repository';
 import { makeUpdateCarroRepository } from '../../../../tests/mock/mock-update-carro-repository';
-import {
-    SaveSimpleBillingIntegration,
-    SaveSimpleBillingIntegrationModel
-} from '@/data/protocols/client/billing-service/save-simple-billing-integration';
-import { IntegrationLoadSimpleBillingModel } from '@/data/models/integration-load-simple-billing-model';
-import { makeIntegrationLoadSimpleBillingModel } from '../../../../tests/mock/mock-integration-load-simple-billing-model';
-import { Wrapper } from '@/main/protocols/http-wrapper';
 import { UniqueIdRepository } from '@/infra/unique-id-repository';
-import {
-    LoadAuthDetailIntegration,
-    LoadAuthDetailIntegrationModel
-} from '@/data/protocols/client/auth-service/load-auth-detail-integration';
-import { LoadProfileByUsernameRepository } from '@/data/protocols/db/profile/load-profile-by-username-repository';
-import { makeLoadProfileByUsernameRepository } from '../../../../tests/mock/mock-load-profile-by-username-repository';
-import { makeLoadAuthDetailIntegrationModel } from '../../../../tests/mock/mock-load-auth-detail-integration';
 import { mockSpyHttpRequestScopeAuthorization } from '../../../../tests/mock/mock-http-request-scope';
+import { SaveServicoBilling } from '@/data/protocols/servico/save-servico-billing';
+import { makeSaveServicoBilling } from '../../../../tests/mock/mock-save-servico-billing';
 import { RedisCacheRepository } from '@/infra/db/redis/redis-cache-repository';
 import { RedisHelper } from '@/infra/db/redis/helpers/redis-helper';
-import { HttpRequestScopeRepository } from '@/infra/http/request-scope-repository';
 import { makeRedisCacheRepository } from '../../../../tests/mock/mock-redis-cache-repository';
 
 describe('DbAddServico Use Case', () => {
@@ -113,6 +100,27 @@ describe('DbAddServico Use Case', () => {
         expect(saveSpy).toHaveBeenCalledWith(mockFakeServicoModel().id, mockFakeAddServicoParams().mechanics);
     });
 
+    test('Deve chamar SaveServicoBilling com os valores corretos', async () => {
+        const { sut, saveServicoBillingStub } = makeSut();
+        const spy = jest.spyOn(saveServicoBillingStub, 'save');
+        const params = mockFakeAddServicoParams();
+        await sut.add(params);
+        expect(spy).toHaveBeenCalledWith({
+            servicoId: mockFakeDbServicoModel().id_servico,
+            clienteId: params.cliente.id,
+            carroId: params.carro.id,
+            valor: params.valor,
+            description: params.billing.description,
+            payments: params.billing.payments
+        });
+    });
+
+    test('Deve lançar uma exceção se SaveServicoBilling lançar uma exceção', async () => {
+        const { sut, saveServicoBillingStub } = makeSut();
+        jest.spyOn(saveServicoBillingStub, 'save').mockImplementationOnce(throwError);
+        await expect(sut.add(mockFakeAddServicoParams())).rejects.toThrow();
+    });
+
     test('Deve chamar UpdateCarroRepository com os valores corretos', async () => {
         const { sut, updateCarroRepositoryStub } = makeSut();
         const saveSpy = jest.spyOn(updateCarroRepositoryStub, 'update');
@@ -132,9 +140,7 @@ interface SutTypes {
     saveNotaFiscalRepositoryStub: SaveNotaFiscalRepository;
     saveServiceMechanicsRepositoryStub: SaveServiceMechanicsRepository;
     updateCarroRepositoryStub: UpdateCarroRepository;
-    saveSimpleBillingIntegrationStub: SaveSimpleBillingIntegration;
-    loadAuthDetailIntegrationStub: LoadAuthDetailIntegration;
-    loadProfileByUsernameRepositoryStub: LoadProfileByUsernameRepository;
+    saveServicoBillingStub: SaveServicoBilling;
     redisCacheRepositoryStub: RedisCacheRepository;
 }
 
@@ -178,24 +184,6 @@ const makeSaveServiceMechanicsRepository = (): SaveServiceMechanicsRepository =>
     return new SaveServiceMechanicsRepositoryStub();
 };
 
-const makeSaveSimpleBillingIntegration = (): SaveSimpleBillingIntegration => {
-    class SaveSimpleBillingIntegrationStub implements SaveSimpleBillingIntegration {
-        save(billing: SaveSimpleBillingIntegrationModel): Promise<Wrapper<IntegrationLoadSimpleBillingModel>> {
-            return Promise.resolve({ content: makeIntegrationLoadSimpleBillingModel() });
-        }
-    }
-    return new SaveSimpleBillingIntegrationStub();
-};
-
-const makeLoadAuthDetailIntegration = (): LoadAuthDetailIntegration => {
-    class LoadAuthDetailIntegrationStub implements LoadAuthDetailIntegration {
-        async load(token: string): Promise<Wrapper<LoadAuthDetailIntegrationModel>> {
-            return Promise.resolve({ content: makeLoadAuthDetailIntegrationModel() });
-        }
-    }
-    return new LoadAuthDetailIntegrationStub();
-};
-
 const makeSut = (): SutTypes => {
     const saveServicoRepositoryStub = makeSaveServicoRepository();
     const saveIncludedItensRepositoryStub = makeSaveIncludedItensRepository();
@@ -203,9 +191,7 @@ const makeSut = (): SutTypes => {
     const saveNotaFiscalRepositoryStub = makeSaveNotaFiscalByIdServicoRepository();
     const saveServiceMechanicsRepositoryStub = makeSaveServiceMechanicsRepository();
     const updateCarroRepositoryStub = makeUpdateCarroRepository();
-    const saveSimpleBillingIntegrationStub = makeSaveSimpleBillingIntegration();
-    const loadAuthDetailIntegrationStub = makeLoadAuthDetailIntegration();
-    const loadProfileByUsernameRepositoryStub = makeLoadProfileByUsernameRepository();
+    const saveServicoBillingStub = makeSaveServicoBilling();
     const redisCacheRepositoryStub = makeRedisCacheRepository();
 
     const sut = new DbAddServico(
@@ -215,11 +201,8 @@ const makeSut = (): SutTypes => {
         saveNotaFiscalRepositoryStub,
         saveServiceMechanicsRepositoryStub,
         updateCarroRepositoryStub,
-        saveSimpleBillingIntegrationStub,
-        loadAuthDetailIntegrationStub,
-        loadProfileByUsernameRepositoryStub,
-        redisCacheRepositoryStub,
-        new HttpRequestScopeRepository()
+        saveServicoBillingStub,
+        redisCacheRepositoryStub
     );
     return {
         sut,
@@ -229,9 +212,7 @@ const makeSut = (): SutTypes => {
         saveNotaFiscalRepositoryStub,
         saveServiceMechanicsRepositoryStub,
         updateCarroRepositoryStub,
-        saveSimpleBillingIntegrationStub,
-        loadAuthDetailIntegrationStub,
-        loadProfileByUsernameRepositoryStub,
+        saveServicoBillingStub,
         redisCacheRepositoryStub
     };
 };
