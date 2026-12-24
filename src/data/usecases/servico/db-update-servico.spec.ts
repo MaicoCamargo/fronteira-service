@@ -41,6 +41,8 @@ import { makeSaveServicoBilling } from '../../../../tests/mock/mock-save-servico
 import { RedisCacheRepository } from '@/infra/db/redis/redis-cache-repository';
 import { makeRedisCacheRepository } from '../../../../tests/mock/mock-redis-cache-repository';
 import { throwError } from '../../../../tests/helper/test-helper';
+import { TransactionManager } from '@/data/protocols/db/transaction-manager';
+import { makeTransactionManager } from '../../../../tests/mock/mock-transaction-manager';
 import { RedisHelper } from '@/infra/db/redis/helpers/redis-helper';
 
 describe('DbUpdateServico Use Case', () => {
@@ -103,6 +105,82 @@ describe('DbUpdateServico Use Case', () => {
         await expect(sut.update(makeFakeUpdatedServicoModel())).rejects.toThrow();
     });
 
+    test('Deve executar todas as escritas dentro de uma única transação', async () => {
+        const { sut, transactionManagerStub } = makeSut();
+        const spy = jest.spyOn(transactionManagerStub, 'run');
+        await sut.update(makeFakeUpdatedServicoModel());
+        expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    test('Deve criar o novo billing antes de cancelar o anterior', async () => {
+        const { sut, saveServicoBillingStub, cancelBillingIntegrationStub } = makeSut();
+        const saveSpy = jest.spyOn(saveServicoBillingStub, 'save');
+        const cancelSpy = jest.spyOn(cancelBillingIntegrationStub, 'cancel');
+        const params = makeFakeUpdatedServicoModel();
+        await sut.update(params);
+        expect(cancelSpy).toHaveBeenCalledWith(params.billing.code);
+        expect(cancelSpy.mock.invocationCallOrder[0]).toBeGreaterThan(saveSpy.mock.invocationCallOrder[0]);
+    });
+
+    test('Não deve cancelar billing quando o serviço não tinha um', async () => {
+        const { sut, cancelBillingIntegrationStub } = makeSut();
+        const spy = jest.spyOn(cancelBillingIntegrationStub, 'cancel');
+        const { billing, ...params } = makeFakeUpdatedServicoModel();
+        await sut.update(params);
+        expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('Não deve cancelar o billing anterior se criar o novo falhar', async () => {
+        const { sut, saveServicoBillingStub, cancelBillingIntegrationStub } = makeSut();
+        jest.spyOn(saveServicoBillingStub, 'save').mockImplementationOnce(throwError);
+        const spy = jest.spyOn(cancelBillingIntegrationStub, 'cancel');
+        await expect(sut.update(makeFakeUpdatedServicoModel())).rejects.toThrow();
+        expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('Deve cancelar o billing novo e relançar o erro se cancelar o anterior falhar', async () => {
+        const { sut, saveServicoBillingStub, cancelBillingIntegrationStub } = makeSut();
+        const created = { ...mockFakeServicoModel().billing, code: 'NEW_CODE' };
+        jest.spyOn(saveServicoBillingStub, 'save').mockResolvedValueOnce(created);
+        const params = makeFakeUpdatedServicoModel();
+        const spy = jest
+            .spyOn(cancelBillingIntegrationStub, 'cancel')
+            .mockImplementationOnce(throwError)
+            .mockResolvedValueOnce(undefined);
+        await expect(sut.update(params)).rejects.toThrow();
+        expect(spy).toHaveBeenNthCalledWith(1, params.billing.code);
+        expect(spy).toHaveBeenNthCalledWith(2, 'NEW_CODE');
+    });
+
+    test('Deve salvar o billing depois de todas as escritas no banco', async () => {
+        const {
+            sut,
+            updateServicoRepositoryStub,
+            updateNotaFiscalRepositoryStub,
+            updateCarroRepositoryStub,
+            updateServiceMechanicsRepositoryStub,
+            saveServicoBillingStub
+        } = makeSut();
+        const dbWrites = [
+            jest.spyOn(updateServicoRepositoryStub, 'update'),
+            jest.spyOn(updateNotaFiscalRepositoryStub, 'update'),
+            jest.spyOn(updateCarroRepositoryStub, 'update'),
+            jest.spyOn(updateServiceMechanicsRepositoryStub, 'update')
+        ];
+        const billingSpy = jest.spyOn(saveServicoBillingStub, 'save');
+        await sut.update(makeFakeUpdatedServicoModel());
+        const lastDbWrite = Math.max(...dbWrites.map((spy) => spy.mock.invocationCallOrder[0]));
+        expect(billingSpy.mock.invocationCallOrder[0]).toBeGreaterThan(lastDbWrite);
+    });
+
+    test('Não deve limpar o cache se a transação falhar', async () => {
+        const { sut, saveServicoBillingStub, redisCacheRepositoryStub } = makeSut();
+        jest.spyOn(saveServicoBillingStub, 'save').mockImplementationOnce(throwError);
+        const spy = jest.spyOn(redisCacheRepositoryStub, 'scanAndDelete');
+        await expect(sut.update(makeFakeUpdatedServicoModel())).rejects.toThrow();
+        expect(spy).not.toHaveBeenCalled();
+    });
+
     // @TODO criar teste para validar se ocorreu update da nota fiscal
 });
 
@@ -118,6 +196,7 @@ interface SutTypes {
     updateCarroRepositoryStub: UpdateCarroRepository;
     cancelBillingIntegrationStub: CancelBillingIntegration;
     saveServicoBillingStub: SaveServicoBilling;
+    transactionManagerStub: TransactionManager;
     redisCacheRepositoryStub: RedisCacheRepository;
     sut: DbUpdateServico;
 }
@@ -228,6 +307,7 @@ const makeSut = (): SutTypes => {
     });
     const cancelBillingIntegrationStub = makeCancelBillingIntegration();
     const saveServicoBillingStub = makeSaveServicoBilling();
+    const transactionManagerStub = makeTransactionManager();
     const redisCacheRepositoryStub = makeRedisCacheRepository();
 
     const sut = new DbUpdateServico(
@@ -243,7 +323,8 @@ const makeSut = (): SutTypes => {
         updateCarroRepositoryStub,
         cancelBillingIntegrationStub,
         saveServicoBillingStub,
-        redisCacheRepositoryStub
+        redisCacheRepositoryStub,
+        transactionManagerStub
     );
     return {
         updateServicoRepositoryStub,
@@ -258,6 +339,7 @@ const makeSut = (): SutTypes => {
         cancelBillingIntegrationStub,
         saveServicoBillingStub,
         redisCacheRepositoryStub,
+        transactionManagerStub,
         sut
     };
 };

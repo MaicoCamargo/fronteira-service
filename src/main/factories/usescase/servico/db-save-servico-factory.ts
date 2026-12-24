@@ -10,6 +10,7 @@ import { makeIntegrationLoadAuthDetail } from '@/main/factories/usescase/auth/in
 import { ProfilePgRepository } from '@/infra/db/pg/profile-pg-repository';
 import { RedisCacheRepository } from '@/infra/db/redis/redis-cache-repository';
 import { HttpRequestScopeRepository } from '@/infra/http/request-scope-repository';
+import { KnexTransactionManager } from '@/infra/db/pg/knex-transaction-manager';
 import { IntegrationSaveServicoBilling } from '@/data/usecases/servico/integration-save-servico-billing';
 
 export const makeDbAddServico = (): DbAddServico => {
@@ -36,6 +37,7 @@ export const makeDbAddServico = (): DbAddServico => {
             profilePgRepository,
             new HttpRequestScopeRepository()
         ),
-        redisCacheRepository
+        redisCacheRepository,
+        new KnexTransactionManager()
     );
 };

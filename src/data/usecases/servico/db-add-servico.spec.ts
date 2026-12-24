@@ -33,6 +33,8 @@ import { UniqueIdRepository } from '@/infra/unique-id-repository';
 import { mockSpyHttpRequestScopeAuthorization } from '../../../../tests/mock/mock-http-request-scope';
 import { SaveServicoBilling } from '@/data/protocols/servico/save-servico-billing';
 import { makeSaveServicoBilling } from '../../../../tests/mock/mock-save-servico-billing';
+import { TransactionManager } from '@/data/protocols/db/transaction-manager';
+import { makeTransactionManager } from '../../../../tests/mock/mock-transaction-manager';
 import { RedisCacheRepository } from '@/infra/db/redis/redis-cache-repository';
 import { RedisHelper } from '@/infra/db/redis/helpers/redis-helper';
 import { makeRedisCacheRepository } from '../../../../tests/mock/mock-redis-cache-repository';
@@ -121,6 +123,59 @@ describe('DbAddServico Use Case', () => {
         await expect(sut.add(mockFakeAddServicoParams())).rejects.toThrow();
     });
 
+    test('Deve executar todas as escritas dentro de uma única transação', async () => {
+        const { sut, transactionManagerStub } = makeSut();
+        const spy = jest.spyOn(transactionManagerStub, 'run');
+        await sut.add(mockFakeAddServicoParams());
+        expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    test('Deve salvar o billing por último, depois de todas as escritas no banco', async () => {
+        const {
+            sut,
+            saveServicoRepositoryStub,
+            saveNotaFiscalRepositoryStub,
+            saveIncludedItensRepositoryStub,
+            updateCarroRepositoryStub,
+            saveServiceMechanicsRepositoryStub,
+            saveServicoBillingStub
+        } = makeSut();
+        const dbWrites = [
+            jest.spyOn(saveServicoRepositoryStub, 'save'),
+            jest.spyOn(saveNotaFiscalRepositoryStub, 'save'),
+            jest.spyOn(saveIncludedItensRepositoryStub, 'save'),
+            jest.spyOn(updateCarroRepositoryStub, 'update'),
+            jest.spyOn(saveServiceMechanicsRepositoryStub, 'save')
+        ];
+        const billingSpy = jest.spyOn(saveServicoBillingStub, 'save');
+        await sut.add(mockFakeAddServicoParams());
+        const lastDbWrite = Math.max(...dbWrites.map((spy) => spy.mock.invocationCallOrder[0]));
+        expect(billingSpy.mock.invocationCallOrder[0]).toBeGreaterThan(lastDbWrite);
+    });
+
+    test('Não deve limpar o cache se a transação falhar', async () => {
+        const { sut, saveServicoBillingStub, redisCacheRepositoryStub } = makeSut();
+        jest.spyOn(saveServicoBillingStub, 'save').mockImplementationOnce(throwError);
+        const spy = jest.spyOn(redisCacheRepositoryStub, 'scanAndDelete');
+        await expect(sut.add(mockFakeAddServicoParams())).rejects.toThrow();
+        expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('Deve limpar o cache somente depois de a transação ser confirmada', async () => {
+        const { sut, transactionManagerStub, redisCacheRepositoryStub } = makeSut();
+        const events: string[] = [];
+        jest.spyOn(transactionManagerStub, 'run').mockImplementationOnce(async (work) => {
+            const result = await work();
+            events.push('commit');
+            return result;
+        });
+        jest.spyOn(redisCacheRepositoryStub, 'scanAndDelete').mockImplementationOnce(async () => {
+            events.push('cache');
+        });
+        await sut.add(mockFakeAddServicoParams());
+        expect(events).toEqual(['commit', 'cache']);
+    });
+
     test('Deve chamar UpdateCarroRepository com os valores corretos', async () => {
         const { sut, updateCarroRepositoryStub } = makeSut();
         const saveSpy = jest.spyOn(updateCarroRepositoryStub, 'update');
@@ -141,6 +196,7 @@ interface SutTypes {
     saveServiceMechanicsRepositoryStub: SaveServiceMechanicsRepository;
     updateCarroRepositoryStub: UpdateCarroRepository;
     saveServicoBillingStub: SaveServicoBilling;
+    transactionManagerStub: TransactionManager;
     redisCacheRepositoryStub: RedisCacheRepository;
 }
 
@@ -192,6 +248,7 @@ const makeSut = (): SutTypes => {
     const saveServiceMechanicsRepositoryStub = makeSaveServiceMechanicsRepository();
     const updateCarroRepositoryStub = makeUpdateCarroRepository();
     const saveServicoBillingStub = makeSaveServicoBilling();
+    const transactionManagerStub = makeTransactionManager();
     const redisCacheRepositoryStub = makeRedisCacheRepository();
 
     const sut = new DbAddServico(
@@ -202,7 +259,8 @@ const makeSut = (): SutTypes => {
         saveServiceMechanicsRepositoryStub,
         updateCarroRepositoryStub,
         saveServicoBillingStub,
-        redisCacheRepositoryStub
+        redisCacheRepositoryStub,
+        transactionManagerStub
     );
     return {
         sut,
@@ -213,7 +271,8 @@ const makeSut = (): SutTypes => {
         saveServiceMechanicsRepositoryStub,
         updateCarroRepositoryStub,
         saveServicoBillingStub,
-        redisCacheRepositoryStub
+        redisCacheRepositoryStub,
+        transactionManagerStub
     };
 };
 

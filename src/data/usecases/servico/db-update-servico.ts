@@ -19,6 +19,7 @@ import { CancelBillingIntegration } from '@/data/protocols/client/billing-servic
 import { BillingModel } from '@/domain/models/billing-model';
 import { SaveServicoBilling } from '@/data/protocols/servico/save-servico-billing';
 import { toCarroModel, toMechanicModel } from '@/data/mappers/servico-mappers';
+import { TransactionManager } from '@/data/protocols/db/transaction-manager';
 import { SERVICO_LIST_CACHE_KEY } from './servico-cache-key';
 import { ScanAndDeleteCacheRepository } from '@/data/protocols/cache/scan-and-delete-cache-repository';
 
@@ -36,10 +37,18 @@ export class DbUpdateServico implements UpdateServico {
         private readonly updateCarroRepository: UpdateCarroRepository,
         private readonly cancelBillingIntegration: CancelBillingIntegration,
         private readonly saveServicoBilling: SaveServicoBilling,
-        private readonly scanAndDeleteCacheRepository: ScanAndDeleteCacheRepository
+        private readonly scanAndDeleteCacheRepository: ScanAndDeleteCacheRepository,
+        private readonly transactionManager: TransactionManager
     ) {}
 
     async update(params: UpdateServicoParams): Promise<ServicoModel> {
+        const servico = await this.transactionManager.run(async () => await this.persist(params));
+        // fora da transacao: o cache so e invalidado depois do commit, senao uma leitura concorrente recacheia dado antigo
+        await this.scanAndDeleteCacheRepository.scanAndDelete(SERVICO_LIST_CACHE_KEY);
+        return servico;
+    }
+
+    private async persist(params: UpdateServicoParams): Promise<ServicoModel> {
         const model: UpdateServicoModel = {
             id_servico: params.id,
             descricao: params.descricao,
@@ -52,10 +61,10 @@ export class DbUpdateServico implements UpdateServico {
         await this.updateNotaFiscalRepository.update(model.id_servico, params.nota);
         const carro = await this.updateCarroQuilometragem(model.carro_id, model.quilometragem);
         const cliente = await this.loadCliente(updated.id_servico);
-        if (params.billing) {
-            await this.cancelBillingIntegration.cancel(params.billing.code);
-        }
-        await this.scanAndDeleteCacheRepository.scanAndDelete(SERVICO_LIST_CACHE_KEY);
+        const nota = await this.loadNotaFiscalByIdServicoRepository.load(updated.id_servico);
+        const mecanicos = await this.updateMechanics(updated.id_servico, params.mechanics);
+        // chamadas externas por ultimo: se falharem, a transacao desfaz as escritas acima
+        const billing = await this.replaceBilling(params);
         return {
             id: updated.id_servico,
             valor: updated.valor,
@@ -65,11 +74,28 @@ export class DbUpdateServico implements UpdateServico {
             carro,
             itens,
             cliente,
-            nota: await this.loadNotaFiscalByIdServicoRepository.load(updated.id_servico),
-            mecanicos: await this.updateMechanics(updated.id_servico, params.mechanics),
+            nota,
+            mecanicos,
             code: updated.codigo,
-            billing: await this.saveBilling(params)
+            billing
         };
+    }
+
+    /**
+     * Cria o novo billing antes de cancelar o anterior, para nunca ficar sem cobranca ativa.
+     * Se o cancelamento falhar, o novo e cancelado (compensacao) e o erro segue, desfazendo a transacao.
+     */
+    private async replaceBilling(params: UpdateServicoParams): Promise<BillingModel> {
+        const created = await this.saveBilling(params);
+        if (params.billing) {
+            try {
+                await this.cancelBillingIntegration.cancel(params.billing.code);
+            } catch (error) {
+                await this.cancelBillingIntegration.cancel(created.code).catch(() => undefined);
+                throw error;
+            }
+        }
+        return created;
     }
 
     private async updateCarroQuilometragem(carroId: number, quilometragem: number): Promise<CarroModel> {
