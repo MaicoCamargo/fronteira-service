@@ -4,7 +4,7 @@ import { mockFakeDbEnderecoModel } from './mock-endereco';
 
 export const makeLoadEnderecoByIdRepository = (): LoadEnderecoByIdRepository => {
     class LoadEnderecoByIdRepositoryStub implements LoadEnderecoByIdRepository {
-        async loadById(id: number): Promise<DbEnderecoModel> {
+        async loadById(): Promise<DbEnderecoModel> {
             return await Promise.resolve(mockFakeDbEnderecoModel());
         }
     }

@@ -2,7 +2,7 @@ import { LoadNotaFiscalByIdServicoRepository } from '@/data/protocols/db/servico
 
 export const makeLoadNotaFiscalByIdServicoRepository = (): LoadNotaFiscalByIdServicoRepository => {
     class LoadNotaFiscalByIdServicoRepositoryStub implements LoadNotaFiscalByIdServicoRepository {
-        async load(idServico: number): Promise<boolean> {
+        async load(): Promise<boolean> {
             return await Promise.resolve(false);
         }
     }

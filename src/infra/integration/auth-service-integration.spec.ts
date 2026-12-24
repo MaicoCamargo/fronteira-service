@@ -66,7 +66,7 @@ interface SutTypes {
 }
 
 const makeAxiosHelperStub = (): AxiosHelper => {
-    return AxiosHelper.getInstance(ENV.AUTH_SERVICE_HOST, 'Auth Service test');
+    return AxiosHelper.getInstance(ENV.AUTH_SERVICE_HOST);
 };
 
 const makeSut = (): SutTypes => {

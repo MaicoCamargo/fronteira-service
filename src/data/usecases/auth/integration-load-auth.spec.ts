@@ -8,6 +8,7 @@ import { mockFakeProfileModel } from '../../../../tests/mock/mock-profile';
 import { KnexHelper } from '@/infra/db/pg/helpers/knex-helper';
 import { httpRequestScope } from '@/infra/http/http-request-scope';
 import { HttpRequestScopeRepository } from '@/infra/http/request-scope-repository';
+import { InvalidCredentialsError } from '@/presentation/errors';
 
 describe('IntegrationLoadAuth', () => {
     beforeAll(async () => {
@@ -36,13 +37,12 @@ describe('IntegrationLoadAuth', () => {
 
     test('Deve lançar InvalidCredentialsError quando nenhum perfil(profile) for encontrado', async () => {
         const { sut, loadProfileByUsernameStub, loadProfileByMailStub, loadAuthIntegrationStub } = makeSut();
-        jest.spyOn(loadProfileByUsernameStub, 'load').mockResolvedValueOnce(null as any);
-        jest.spyOn(loadProfileByMailStub, 'load').mockResolvedValueOnce(null as any);
+        jest.spyOn(loadProfileByUsernameStub, 'load').mockResolvedValue(null as any);
+        jest.spyOn(loadProfileByMailStub, 'load').mockResolvedValue(null as any);
         const authSpy = jest.spyOn(loadAuthIntegrationStub, 'auth');
+        const promise = sut.auth({ username: 'missing', password: '123' });
+        await expect(promise).rejects.toBeInstanceOf(InvalidCredentialsError);
         expect(authSpy).not.toHaveBeenCalled();
-        // const promise = sut.auth({ username: 'missing', password: '123' });
-        // await expect(promise).rejects.toBeInstanceOf(InvalidCredentialsError);
-        // @todo validar se esta lançando o erro
     });
 
     test('Deve tentar autenticar quando não encontrar por username mas encontrar por e-mail', async () => {

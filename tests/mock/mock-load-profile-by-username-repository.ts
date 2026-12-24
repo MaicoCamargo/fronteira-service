@@ -4,7 +4,7 @@ import { mockFakeDbProfileModel } from './mock-profile';
 
 export const makeLoadProfileByUsernameRepository = (): LoadProfileByUsernameRepository => {
     class LoadProfileByUsernameRepositoryStub implements LoadProfileByUsernameRepository {
-        async loadByUsername(username: string): Promise<DbProfileModel> {
+        async loadByUsername(): Promise<DbProfileModel> {
             return await Promise.resolve(mockFakeDbProfileModel());
         }
     }

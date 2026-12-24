@@ -7,13 +7,11 @@ import { Wrapper } from '@/main/protocols/http-wrapper';
 export class AxiosHelper {
     private static instances: { [key: string]: AxiosHelper } = {};
     private host: string;
-    private readonly name: string;
     private axiosInstance: AxiosInstance;
     private readonly agent: http.Agent | https.Agent;
 
-    private constructor(host: string, name: string = Math.random().toString(36).substring(7)) {
+    private constructor(host: string) {
         this.host = host;
-        this.name = name;
         const Agent = host.startsWith('https') ? https.Agent : http.Agent;
         this.agent = new Agent({ keepAlive: true, keepAliveMsecs: 1000 });
         this.axiosInstance = axios.create({
@@ -44,9 +42,9 @@ export class AxiosHelper {
         );
     }
 
-    public static getInstance(host: string, name?: string): AxiosHelper {
+    public static getInstance(host: string): AxiosHelper {
         if (!this.instances[host]) {
-            this.instances[host] = new AxiosHelper(host, name);
+            this.instances[host] = new AxiosHelper(host);
         }
         return this.instances[host];
     }
