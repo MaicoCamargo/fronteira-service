@@ -1,3 +1,1 @@
-export const mapper = (data): any => {
-    return data[0];
-};
+export const mapper = <T>(rows: T[]): T => rows[0];

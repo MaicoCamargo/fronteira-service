@@ -1,3 +1,4 @@
+import { Knex } from 'knex';
 import { DbProfileModel } from '@/data/models/db-profile-model';
 import { LoadProfileByMailRepository } from '@/data/protocols/db/profile/load-profile-by-mail-repository';
 import { LoadProfileByUsernameRepository } from '@/data/protocols/db/profile/load-profile-by-username-repository';
@@ -18,7 +19,7 @@ export class ProfilePgRepository
 {
     async loadByMail(mail: string): Promise<DbProfileModel> {
         const query = await KnexHelper.forTenant()
-            .table('profile')
+            .table<DbProfileModel>('profile')
             .select(['id_profile', 'username', 'firstName', 'lastName', 'mail', 'birthday', 'nickname', 'contact'])
             .where({ mail });
         return mapper(query);
@@ -26,7 +27,7 @@ export class ProfilePgRepository
 
     async loadByUsername(username: string): Promise<DbProfileModel> {
         const query = await KnexHelper.forTenant()
-            .table('profile')
+            .table<DbProfileModel>('profile')
             .select(['id_profile', 'username', 'firstName', 'lastName', 'mail', 'birthday', 'nickname', 'contact'])
             .where({ username });
         return mapper(query);
@@ -59,20 +60,20 @@ export class ProfilePgRepository
     }
 
     async load(filters?: Filter<LoadProfileDbFilter>): Promise<Wrapper<DbProfileModel[]>> {
-        let query: any;
+        let query: Knex.QueryBuilder;
         if (filters?.params) {
             query = KnexHelper.forTenant()
                 .table('profile')
                 .select(['id_profile', 'username', 'firstName', 'lastName', 'mail', 'birthday', 'nickname', 'contact'])
                 .whereNull('dh_exclusion');
             if (filters.params.nickname) {
-                query.andWhereILike('nickname', `%${filters.params.nickname}%`);
+                query = query.andWhereILike('nickname', `%${filters.params.nickname}%`);
             }
             if (filters.params.firstName) {
-                query.andWhereILike('firstName', `%${filters.params.firstName}%`);
+                query = query.andWhereILike('firstName', `%${filters.params.firstName}%`);
             }
             if (filters.params.lastName) {
-                query.andWhereILike('lastName', `%${filters.params.lastName}%`);
+                query = query.andWhereILike('lastName', `%${filters.params.lastName}%`);
             }
             if (filters.params.position) {
                 const profilePositionQuery = KnexHelper.forTenant()
@@ -81,7 +82,7 @@ export class ProfilePgRepository
                     .where({ position_id: filters.params.position })
                     .whereNull('dh_exclusion');
 
-                query.andWhere('id_profile', 'in', profilePositionQuery);
+                query = query.andWhere('id_profile', 'in', profilePositionQuery);
             }
         } else {
             query = KnexHelper.forTenant()
@@ -89,7 +90,7 @@ export class ProfilePgRepository
                 .select(['id_profile', 'username', 'firstName', 'lastName', 'mail', 'birthday', 'nickname', 'contact'])
                 .whereNull('dh_exclusion');
         }
-        query.orderBy('firstName');
+        query = query.orderBy('firstName');
         return await knexPaginateAdapter(query, filters?.pageFilter);
     }
 }

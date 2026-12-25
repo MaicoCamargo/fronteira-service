@@ -20,11 +20,13 @@ export class IncludedItemPgRepository
         DeleteIncludedItemRepository
 {
     async save(itens: SaveIncludedItemModel[]): Promise<DbIncludedItemModel[]> {
-        return KnexHelper.forTenant().table('servico_peca').insert(itens).returning('*') as any;
+        return await (KnexHelper.forTenant().table('servico_peca').insert(itens).returning('*') as Promise<
+            DbIncludedItemModel[]
+        >);
     }
 
     async load(servicoId: number): Promise<DbIncludedItemModel[]> {
-        return KnexHelper.forTenant()
+        return await (KnexHelper.forTenant()
             .table('servico_peca')
             .innerJoin('item', 'servico_peca.peca_id', 'item.id_peca')
             .where({ servico_id: servicoId })
@@ -38,7 +40,7 @@ export class IncludedItemPgRepository
                 'marca',
                 'valor_total',
                 'peca_id'
-            ]) as any;
+            ]) as Promise<DbIncludedItemModel[]>);
     }
 
     async update(model: UpdateIncludedItemModel): Promise<DbIncludedItemModel> {

@@ -1,3 +1,4 @@
+import { Knex } from 'knex';
 import { DbMechanicModel } from '@/data/models/db-mechanic-model';
 import { LoadMechanicDbFilter, LoadMechanicsRepository } from '@/data/protocols/db/mechanic/load-mechanics-repository';
 import { Wrapper } from '@/main/protocols/http-wrapper';
@@ -20,7 +21,7 @@ export class MechanicPgRepository
         UpdateServiceMechanicsRepository
 {
     async load(filters?: Filter<LoadMechanicDbFilter>): Promise<Wrapper<DbMechanicModel[]>> {
-        let query: any;
+        let query: Knex.QueryBuilder;
         if (filters?.params) {
             query = KnexHelper.forTenant()
                 .table('profile')
@@ -31,13 +32,13 @@ export class MechanicPgRepository
                 .select(['profile.*', 'id_profile as id_mecanico']);
 
             if (filters.params.firstName) {
-                query.andWhereILike('firstName', `%${filters.params.firstName}%`);
+                query = query.andWhereILike('firstName', `%${filters.params.firstName}%`);
             }
             if (filters.params.lastName) {
-                query.andWhereILike('lastName', `%${filters.params.lastName}%`);
+                query = query.andWhereILike('lastName', `%${filters.params.lastName}%`);
             }
             if (filters.params.nickname) {
-                query.andWhereILike('nickname', `%${filters.params.nickname}%`);
+                query = query.andWhereILike('nickname', `%${filters.params.nickname}%`);
             }
         } else {
             query = KnexHelper.forTenant()
@@ -48,7 +49,7 @@ export class MechanicPgRepository
                 .where({ 'profile_position.position_id': ENV.MECHANIC_POSITION_ID })
                 .select(['profile.*', 'id_profile as id_mecanico']);
         }
-        query.orderBy('firstName');
+        query = query.orderBy('firstName');
         return await knexPaginateAdapter(query, filters?.pageFilter);
     }
 

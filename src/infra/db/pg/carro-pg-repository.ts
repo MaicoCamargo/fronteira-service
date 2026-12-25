@@ -22,7 +22,7 @@ export class CarroPgRepository
 {
     async save(model: AddCarroModel, clienteId: number): Promise<DbCarroModel> {
         model.placa = this.upper(model.placa);
-        const result: any = await KnexHelper.forTenant().table('carro').insert(model).returning('*');
+        const result: DbCarroModel[] = await KnexHelper.forTenant().table('carro').insert(model).returning('*');
         const map = mapper(result);
         await KnexHelper.forTenant().table('cliente_carro').insert({ cliente_id: clienteId, carro_id: map.id_carro });
         return Object.assign({}, map, { id: map.id_carro, quilometragem: map.quilometragem });
@@ -53,7 +53,7 @@ export class CarroPgRepository
             .where({ 'cliente_carro.cliente_id': id })
             .whereNull('carro.dh_exclusion')
             .whereNull('cliente_carro.dh_exclusion')
-            .select(['carro.id_carro', 'placa', 'modelo', 'ano', 'cor', 'quilometragem'])) as any;
+            .select(['carro.id_carro', 'placa', 'modelo', 'ano', 'cor', 'quilometragem'])) as DbCarroModel[];
     }
 
     async delete(id: number): Promise<void> {

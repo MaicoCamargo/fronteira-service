@@ -78,7 +78,7 @@ interface SutTypes {
 }
 
 const makeAxiosHelperStub = (): AxiosHelper => {
-    return AxiosHelper.getInstance(ENV.BILLING_SERVICE_HOST, 'Billing Service test');
+    return AxiosHelper.getInstance(ENV.BILLING_SERVICE_HOST);
 };
 
 const makeSut = (): SutTypes => {

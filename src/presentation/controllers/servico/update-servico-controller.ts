@@ -12,6 +12,7 @@ export class UpdateServicoController implements Controller {
             const body: UpdateServicoParams = httpRequest.body;
             if (!id) return badRequest(new MissingParamError('query param id'));
             if (parseInt(id) !== body.id) return badRequest(new InvalidParamError('id'));
+            if (!body.itens?.length) return badRequest(new MissingParamError('itens'));
             const servico = await this.updateServico.update(body);
             return ok(servico);
         } catch (err) {

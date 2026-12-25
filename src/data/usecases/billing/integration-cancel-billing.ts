@@ -4,7 +4,7 @@ import { CancelBillingIntegration } from '@/data/protocols/client/billing-servic
 export class IntegrationCancelBilling implements CancelBilling {
     constructor(private readonly cancelBillingIntegration: CancelBillingIntegration) {}
 
-    async cancel(params: any): Promise<void> {
-        await this.cancelBillingIntegration.cancel(params);
+    async cancel(code: string): Promise<void> {
+        await this.cancelBillingIntegration.cancel(code);
     }
 }

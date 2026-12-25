@@ -11,6 +11,7 @@ import { LoadClienteByIdServicoRepository } from '@/data/protocols/db/cliente/lo
 import { LoadIncludedItensRepository } from '@/data/protocols/db/servico/included-item/load-included-itens-repository';
 import { LoadCarroByIdRepository } from '@/data/protocols/db/carro/load-carro-by-id-repository';
 import { LoadBillingByOrderIdIntegration } from '@/data/protocols/client/billing-service/load-billing-by-order-id-integration';
+import { toCarroModel, toMechanicModel } from '@/data/mappers/servico-mappers';
 
 export class DbLoadOrderById implements LoadOrderById {
     constructor(
@@ -47,14 +48,7 @@ export class DbLoadOrderById implements LoadOrderById {
     private async loadCarroById(id: number): Promise<CarroModel> {
         const model = await this.loadCarroByIdRepository.loadById({ id_carro: id });
         if (!model) return null;
-        return {
-            id: model.id_carro,
-            quilometragem: model.quilometragem,
-            ano: model.ano,
-            modelo: model.modelo,
-            placa: model.placa,
-            cor: model.cor
-        };
+        return toCarroModel(model);
     }
 
     private async loadItens(servicoId: number): Promise<IncludedItemModel[]> {
@@ -80,10 +74,7 @@ export class DbLoadOrderById implements LoadOrderById {
 
     private async loadMechanics(servicoId: number): Promise<MechanicModel[]> {
         const wrapper = await this.loadMechanicsByIdServicoRepository.loadByIdServico(servicoId);
-        return wrapper.content.map((dbMechanicModel) => ({
-            id: dbMechanicModel.id_mecanico,
-            name: dbMechanicModel.firstName
-        }));
+        return wrapper.content.map(toMechanicModel);
     }
 
     private async loadBillingByOrderId(servicoId: number): Promise<BillingModel> {

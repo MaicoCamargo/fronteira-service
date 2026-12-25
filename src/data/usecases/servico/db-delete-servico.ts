@@ -2,9 +2,9 @@ import { DeleteServicoRepository } from '../../protocols/db/servico/delete-servi
 import { DeleteServico } from '@/domain/usecases/servico/delete-servico';
 import { DeleteBillingIntegration } from '@/data/protocols/client/billing-service/delete-billing-integration';
 import { ScanAndDeleteCacheRepository } from '@/data/protocols/cache/scan-and-delete-cache-repository';
+import { SERVICO_LIST_CACHE_KEY } from './servico-cache-key';
 
 export class DbDeleteServico implements DeleteServico {
-    private readonly LIST_CACHE_KEY: string = 'orders::list';
     constructor(
         private readonly deleteServicoRepository: DeleteServicoRepository,
         private readonly deleteBillingIntegration: DeleteBillingIntegration,
@@ -14,6 +14,6 @@ export class DbDeleteServico implements DeleteServico {
     async delete(id: number): Promise<void> {
         await this.deleteBillingIntegration.delete(id);
         await this.deleteServicoRepository.delete(id);
-        await this.scanAndDeleteCacheRepository.scanAndDelete(this.LIST_CACHE_KEY);
+        await this.scanAndDeleteCacheRepository.scanAndDelete(SERVICO_LIST_CACHE_KEY);
     }
 }

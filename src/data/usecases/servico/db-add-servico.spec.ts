@@ -29,25 +29,14 @@ import {
 } from '@/data/protocols/db/mechanic/save-service-mechanics-repository';
 import { UpdateCarroRepository } from '@/data/protocols/db/carro/update-carro-repository';
 import { makeUpdateCarroRepository } from '../../../../tests/mock/mock-update-carro-repository';
-import {
-    SaveSimpleBillingIntegration,
-    SaveSimpleBillingIntegrationModel
-} from '@/data/protocols/client/billing-service/save-simple-billing-integration';
-import { IntegrationLoadSimpleBillingModel } from '@/data/models/integration-load-simple-billing-model';
-import { makeIntegrationLoadSimpleBillingModel } from '../../../../tests/mock/mock-integration-load-simple-billing-model';
-import { Wrapper } from '@/main/protocols/http-wrapper';
 import { UniqueIdRepository } from '@/infra/unique-id-repository';
-import {
-    LoadAuthDetailIntegration,
-    LoadAuthDetailIntegrationModel
-} from '@/data/protocols/client/auth-service/load-auth-detail-integration';
-import { LoadProfileByUsernameRepository } from '@/data/protocols/db/profile/load-profile-by-username-repository';
-import { makeLoadProfileByUsernameRepository } from '../../../../tests/mock/mock-load-profile-by-username-repository';
-import { makeLoadAuthDetailIntegrationModel } from '../../../../tests/mock/mock-load-auth-detail-integration';
 import { mockSpyHttpRequestScopeAuthorization } from '../../../../tests/mock/mock-http-request-scope';
+import { SaveServicoBilling } from '@/data/protocols/servico/save-servico-billing';
+import { makeSaveServicoBilling } from '../../../../tests/mock/mock-save-servico-billing';
+import { TransactionManager } from '@/data/protocols/db/transaction-manager';
+import { makeTransactionManager } from '../../../../tests/mock/mock-transaction-manager';
 import { RedisCacheRepository } from '@/infra/db/redis/redis-cache-repository';
 import { RedisHelper } from '@/infra/db/redis/helpers/redis-helper';
-import { HttpRequestScopeRepository } from '@/infra/http/request-scope-repository';
 import { makeRedisCacheRepository } from '../../../../tests/mock/mock-redis-cache-repository';
 
 describe('DbAddServico Use Case', () => {
@@ -113,6 +102,80 @@ describe('DbAddServico Use Case', () => {
         expect(saveSpy).toHaveBeenCalledWith(mockFakeServicoModel().id, mockFakeAddServicoParams().mechanics);
     });
 
+    test('Deve chamar SaveServicoBilling com os valores corretos', async () => {
+        const { sut, saveServicoBillingStub } = makeSut();
+        const spy = jest.spyOn(saveServicoBillingStub, 'save');
+        const params = mockFakeAddServicoParams();
+        await sut.add(params);
+        expect(spy).toHaveBeenCalledWith({
+            servicoId: mockFakeDbServicoModel().id_servico,
+            clienteId: params.cliente.id,
+            carroId: params.carro.id,
+            valor: params.valor,
+            description: params.billing.description,
+            payments: params.billing.payments
+        });
+    });
+
+    test('Deve lançar uma exceção se SaveServicoBilling lançar uma exceção', async () => {
+        const { sut, saveServicoBillingStub } = makeSut();
+        jest.spyOn(saveServicoBillingStub, 'save').mockImplementationOnce(throwError);
+        await expect(sut.add(mockFakeAddServicoParams())).rejects.toThrow();
+    });
+
+    test('Deve executar todas as escritas dentro de uma única transação', async () => {
+        const { sut, transactionManagerStub } = makeSut();
+        const spy = jest.spyOn(transactionManagerStub, 'run');
+        await sut.add(mockFakeAddServicoParams());
+        expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    test('Deve salvar o billing por último, depois de todas as escritas no banco', async () => {
+        const {
+            sut,
+            saveServicoRepositoryStub,
+            saveNotaFiscalRepositoryStub,
+            saveIncludedItensRepositoryStub,
+            updateCarroRepositoryStub,
+            saveServiceMechanicsRepositoryStub,
+            saveServicoBillingStub
+        } = makeSut();
+        const dbWrites = [
+            jest.spyOn(saveServicoRepositoryStub, 'save'),
+            jest.spyOn(saveNotaFiscalRepositoryStub, 'save'),
+            jest.spyOn(saveIncludedItensRepositoryStub, 'save'),
+            jest.spyOn(updateCarroRepositoryStub, 'update'),
+            jest.spyOn(saveServiceMechanicsRepositoryStub, 'save')
+        ];
+        const billingSpy = jest.spyOn(saveServicoBillingStub, 'save');
+        await sut.add(mockFakeAddServicoParams());
+        const lastDbWrite = Math.max(...dbWrites.map((spy) => spy.mock.invocationCallOrder[0]));
+        expect(billingSpy.mock.invocationCallOrder[0]).toBeGreaterThan(lastDbWrite);
+    });
+
+    test('Não deve limpar o cache se a transação falhar', async () => {
+        const { sut, saveServicoBillingStub, redisCacheRepositoryStub } = makeSut();
+        jest.spyOn(saveServicoBillingStub, 'save').mockImplementationOnce(throwError);
+        const spy = jest.spyOn(redisCacheRepositoryStub, 'scanAndDelete');
+        await expect(sut.add(mockFakeAddServicoParams())).rejects.toThrow();
+        expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('Deve limpar o cache somente depois de a transação ser confirmada', async () => {
+        const { sut, transactionManagerStub, redisCacheRepositoryStub } = makeSut();
+        const events: string[] = [];
+        jest.spyOn(transactionManagerStub, 'run').mockImplementationOnce(async (work) => {
+            const result = await work();
+            events.push('commit');
+            return result;
+        });
+        jest.spyOn(redisCacheRepositoryStub, 'scanAndDelete').mockImplementationOnce(async () => {
+            events.push('cache');
+        });
+        await sut.add(mockFakeAddServicoParams());
+        expect(events).toEqual(['commit', 'cache']);
+    });
+
     test('Deve chamar UpdateCarroRepository com os valores corretos', async () => {
         const { sut, updateCarroRepositoryStub } = makeSut();
         const saveSpy = jest.spyOn(updateCarroRepositoryStub, 'update');
@@ -132,9 +195,8 @@ interface SutTypes {
     saveNotaFiscalRepositoryStub: SaveNotaFiscalRepository;
     saveServiceMechanicsRepositoryStub: SaveServiceMechanicsRepository;
     updateCarroRepositoryStub: UpdateCarroRepository;
-    saveSimpleBillingIntegrationStub: SaveSimpleBillingIntegration;
-    loadAuthDetailIntegrationStub: LoadAuthDetailIntegration;
-    loadProfileByUsernameRepositoryStub: LoadProfileByUsernameRepository;
+    saveServicoBillingStub: SaveServicoBilling;
+    transactionManagerStub: TransactionManager;
     redisCacheRepositoryStub: RedisCacheRepository;
 }
 
@@ -178,24 +240,6 @@ const makeSaveServiceMechanicsRepository = (): SaveServiceMechanicsRepository =>
     return new SaveServiceMechanicsRepositoryStub();
 };
 
-const makeSaveSimpleBillingIntegration = (): SaveSimpleBillingIntegration => {
-    class SaveSimpleBillingIntegrationStub implements SaveSimpleBillingIntegration {
-        save(billing: SaveSimpleBillingIntegrationModel): Promise<Wrapper<IntegrationLoadSimpleBillingModel>> {
-            return Promise.resolve({ content: makeIntegrationLoadSimpleBillingModel() });
-        }
-    }
-    return new SaveSimpleBillingIntegrationStub();
-};
-
-const makeLoadAuthDetailIntegration = (): LoadAuthDetailIntegration => {
-    class LoadAuthDetailIntegrationStub implements LoadAuthDetailIntegration {
-        async load(token: string): Promise<Wrapper<LoadAuthDetailIntegrationModel>> {
-            return Promise.resolve({ content: makeLoadAuthDetailIntegrationModel() });
-        }
-    }
-    return new LoadAuthDetailIntegrationStub();
-};
-
 const makeSut = (): SutTypes => {
     const saveServicoRepositoryStub = makeSaveServicoRepository();
     const saveIncludedItensRepositoryStub = makeSaveIncludedItensRepository();
@@ -203,9 +247,8 @@ const makeSut = (): SutTypes => {
     const saveNotaFiscalRepositoryStub = makeSaveNotaFiscalByIdServicoRepository();
     const saveServiceMechanicsRepositoryStub = makeSaveServiceMechanicsRepository();
     const updateCarroRepositoryStub = makeUpdateCarroRepository();
-    const saveSimpleBillingIntegrationStub = makeSaveSimpleBillingIntegration();
-    const loadAuthDetailIntegrationStub = makeLoadAuthDetailIntegration();
-    const loadProfileByUsernameRepositoryStub = makeLoadProfileByUsernameRepository();
+    const saveServicoBillingStub = makeSaveServicoBilling();
+    const transactionManagerStub = makeTransactionManager();
     const redisCacheRepositoryStub = makeRedisCacheRepository();
 
     const sut = new DbAddServico(
@@ -215,11 +258,9 @@ const makeSut = (): SutTypes => {
         saveNotaFiscalRepositoryStub,
         saveServiceMechanicsRepositoryStub,
         updateCarroRepositoryStub,
-        saveSimpleBillingIntegrationStub,
-        loadAuthDetailIntegrationStub,
-        loadProfileByUsernameRepositoryStub,
+        saveServicoBillingStub,
         redisCacheRepositoryStub,
-        new HttpRequestScopeRepository()
+        transactionManagerStub
     );
     return {
         sut,
@@ -229,10 +270,9 @@ const makeSut = (): SutTypes => {
         saveNotaFiscalRepositoryStub,
         saveServiceMechanicsRepositoryStub,
         updateCarroRepositoryStub,
-        saveSimpleBillingIntegrationStub,
-        loadAuthDetailIntegrationStub,
-        loadProfileByUsernameRepositoryStub,
-        redisCacheRepositoryStub
+        saveServicoBillingStub,
+        redisCacheRepositoryStub,
+        transactionManagerStub
     };
 };
 

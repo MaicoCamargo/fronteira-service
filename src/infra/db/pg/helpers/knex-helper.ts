@@ -1,4 +1,5 @@
-import { knex } from 'knex';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { knex, Knex } from 'knex';
 import { ENV } from '@/main/config/env';
 import { attachPaginate } from 'knex-paginate';
 import { httpRequestScope } from '@/infra/http/http-request-scope';
@@ -12,6 +13,9 @@ const connection = {
 };
 
 attachPaginate();
+
+/** Transacao em andamento no fluxo assincrono atual; os repositorios a usam sem saber que ela existe. */
+export const transactionScope = new AsyncLocalStorage<Knex.Transaction>();
 
 const baseKnex = knex({
     client: 'pg',
@@ -28,7 +32,14 @@ function loadSchema(clientId: string): string {
 export const KnexHelper = {
     forTenant: () => {
         const store = httpRequestScope.getStore();
-        return baseKnex.withSchema(loadSchema(store?.clientId));
+        return (transactionScope.getStore() ?? baseKnex).withSchema(loadSchema(store?.clientId));
+    },
+
+    transaction: async <T>(work: () => Promise<T>): Promise<T> => {
+        if (transactionScope.getStore()) {
+            return await work();
+        }
+        return await baseKnex.transaction(async (trx) => await transactionScope.run(trx, work));
     },
 
     destroy: async () => {

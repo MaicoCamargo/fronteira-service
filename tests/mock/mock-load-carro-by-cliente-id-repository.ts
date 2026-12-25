@@ -6,7 +6,7 @@ export const makeLoadCarroByClienteIdRepository = (
     carros: DbCarroModel[] = mockFakeDbCarroModelList()
 ): LoadCarroByClienteIdRepository => {
     class LoadCarroByClienteIdRepositoryStub implements LoadCarroByClienteIdRepository {
-        async loadByClienteId(id: number): Promise<DbCarroModel[]> {
+        async loadByClienteId(): Promise<DbCarroModel[]> {
             return await Promise.resolve(carros);
         }
     }
