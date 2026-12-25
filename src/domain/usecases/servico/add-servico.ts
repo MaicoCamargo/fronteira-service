@@ -4,20 +4,20 @@ import { Wrapper } from '@/main/protocols/http-wrapper';
 export type AddItemParams = Required<IncludedItemModel>;
 
 export enum PaymentStatus {
-    PENDING = 1, // Pagamento pendente
-    COMPLETED, // Pagamento concluído
-    FAILED, // Pagamento falhou
-    LATE, // Pagamento atrasado
-    CANCELED, // Pagamento cancelado
-    REFUND, // Pagamento estornado
-    IN_PROGRESS // Pagamento em andamento
+    PENDING = 'PENDING', // Pagamento pendente
+    COMPLETED = 'COMPLETED', // Pagamento concluído
+    FAILED = 'FAILED', // Pagamento falhou
+    LATE = 'LATE', // Pagamento atrasado
+    CANCELED = 'CANCELED', // Pagamento cancelado
+    REFUND = 'REFUND', // Pagamento estornado
+    IN_PROGRESS = 'IN_PROGRESS' // Pagamento em andamento
 }
 export enum PaymentType {
-    CASH_ON_DELIVERY = 1, // Dinheiro á vista
-    DEBIT_CARD,
-    CREDIT_CARD,
-    BANK_SLIP, // boleto
-    INSTALLMENT_CASH
+    CASH_ON_DELIVERY = 'CASH_ON_DELIVERY', // Dinheiro á vista
+    DEBIT_CARD = 'DEBIT_CARD',
+    CREDIT_CARD = 'CREDIT_CARD',
+    BANK_SLIP = 'BANK_SLIP', // boleto
+    INSTALLMENT_CASH = 'INSTALLMENT_CASH'
 }
 
 export interface AddPaymentParams {

@@ -1,5 +1,9 @@
 import { UpdateBillingPayment, UpdateBillingPaymentParams } from '@/domain/usecases/billing/update-billing-payment';
-import { UpdateBillingPaymentIntegration } from '@/data/protocols/client/billing-service/update-billing-payment-integration';
+import {
+    UpdateBillingPaymentIntegration,
+    BillingPaymentStatusIntegrationModel,
+    BillingPaymentTypeIntegrationModel
+} from '@/data/protocols/client/billing-service/update-billing-payment-integration';
 import { Wrapper } from '@/main/protocols/http-wrapper';
 import { IntegrationLoadSimpleBillingModel } from '@/data/models/integration-load-simple-billing-model';
 
@@ -10,8 +14,8 @@ export class IntegrationUpdateBillingPayment implements UpdateBillingPayment {
         return await this.updateBillingPaymentIntegration.updatePayment({
             id: payment.id,
             value: payment.value,
-            type: payment.type.valueOf(),
-            status: payment.status.valueOf()
+            type: BillingPaymentTypeIntegrationModel[payment.type],
+            status: BillingPaymentStatusIntegrationModel[payment.status]
         });
     }
 }

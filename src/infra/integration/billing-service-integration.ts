@@ -2,6 +2,7 @@ import {
     SaveSimpleBillingIntegration,
     SaveSimpleBillingIntegrationModel
 } from '@/data/protocols/client/billing-service/save-simple-billing-integration';
+import { AxiosRequestConfig } from 'axios';
 import { AxiosHelper } from '@/infra/integration/axios-helper';
 import {
     LoadBillingsIntegration,
@@ -33,8 +34,7 @@ export class BillingServiceIntegration
     constructor(private readonly axios: AxiosHelper) {}
 
     async save(data: SaveSimpleBillingIntegrationModel): Promise<Wrapper<IntegrationLoadSimpleBillingModel>> {
-        this.headers();
-        return await this.axios.post('/billings/simple', data);
+        return await this.axios.post('/billings/simple', data, this.config());
     }
 
     async load(
@@ -43,39 +43,40 @@ export class BillingServiceIntegration
         if (loadBillingsIntegrationParams.page) {
             loadBillingsIntegrationParams.page = loadBillingsIntegrationParams.page - 1;
         }
-        this.headers();
-        return await this.axios.get(`/billings/service/${ENV.SERVICE.ID}`, loadBillingsIntegrationParams);
+        return await this.axios.get(
+            `/billings/service/${ENV.SERVICE.ID}`,
+            loadBillingsIntegrationParams,
+            this.config()
+        );
     }
 
     async updatePayment(
         payment: UpdateBillingPaymentIntegrationModel
     ): Promise<Wrapper<IntegrationLoadSimpleBillingModel>> {
-        this.headers();
-        return await this.axios.put('/payments', payment);
+        return await this.axios.put('/payments', payment, this.config());
     }
 
     async loadByOrderId(order: number): Promise<Wrapper<IntegrationLoadSimpleBillingModel[]>> {
-        this.headers();
-        return await this.axios.get(`/billings/order/${order}`);
+        return await this.axios.get(`/billings/order/${order}`, undefined, this.config());
     }
 
     async update(
         code: string,
         billing: SaveSimpleBillingIntegrationModel
     ): Promise<Wrapper<IntegrationLoadSimpleBillingModel>> {
-        this.headers();
-        return await this.axios.put(`/billings/code/${code}`, billing);
+        return await this.axios.put(`/billings/code/${code}`, billing, this.config());
     }
 
     async cancel(code: string): Promise<void> {
-        return await this.axios.patch(`/billings/${code}/cancel`);
+        return await this.axios.patch(`/billings/${code}/cancel`, undefined, this.config());
     }
 
     async delete(code: number): Promise<void> {
-        return await this.axios.delete(`/billings/order/${code}`);
+        return await this.axios.delete(`/billings/order/${code}`, this.config());
     }
 
-    private headers(): void {
-        this.axios.setHeader('X-Client-ID', httpRequestScope.getStore()?.clientId);
+    // header por requisicao: o AxiosHelper e singleton, headers globais vazariam entre tenants concorrentes
+    private config(): AxiosRequestConfig {
+        return { headers: { 'X-Client-ID': httpRequestScope.getStore()?.clientId } };
     }
 }

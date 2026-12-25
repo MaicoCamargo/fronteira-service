@@ -19,12 +19,12 @@ export const makeIntegrationLoadSimpleBillingModel = (): IntegrationLoadSimpleBi
             installment: makeSaveSimpleBillingIntegrationModel().payments[0].installments,
             type: {
                 name: 'CASH_ON_DELIVERY',
-                id: makeSaveSimpleBillingIntegrationModel().payments[0].type.valueOf()
+                id: 3
             },
             expirationDate: new Date('2025-06-02T23:59:59.441346212'),
             status: {
                 name: 'PAID/COMPLETED',
-                id: makeSaveSimpleBillingIntegrationModel().payments[0].status.valueOf(),
+                id: 2,
                 date: new Date('2025-05-17T16:32:57.441384326')
             }
         }

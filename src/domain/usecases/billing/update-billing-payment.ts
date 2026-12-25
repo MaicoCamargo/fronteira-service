@@ -2,19 +2,19 @@ import { IntegrationLoadSimpleBillingModel } from '@/data/models/integration-loa
 import { Wrapper } from '@/main/protocols/http-wrapper';
 
 export enum PaymentTypeParams {
-    CASH_ON_DELIVERY = 1, // Dinheiro á vista
-    DEBIT_CARD = 2,
-    CREDIT_CARD = 3
+    CASH_ON_DELIVERY = 'CASH_ON_DELIVERY', // Dinheiro á vista
+    DEBIT_CARD = 'DEBIT_CARD',
+    CREDIT_CARD = 'CREDIT_CARD'
 }
 
 export enum PaymentStatusParams {
-    PENDING = 1, // Pagamento pendente
-    COMPLETED = 2, // Pagamento concluído
-    FAILED = 3, // Pagamento falhou
-    LATE = 4, // Pagamento atrasado
-    CANCELED = 5, // Pagamento cancelado
-    REFUND = 6, // Pagamento estornado
-    IN_PROGRESS = 7 // Pagamento em andamento
+    PENDING = 'PENDING', // Pagamento pendente
+    COMPLETED = 'COMPLETED', // Pagamento concluído
+    FAILED = 'FAILED', // Pagamento falhou
+    LATE = 'LATE', // Pagamento atrasado
+    CANCELED = 'CANCELED', // Pagamento cancelado
+    REFUND = 'REFUND', // Pagamento estornado
+    IN_PROGRESS = 'IN_PROGRESS' // Pagamento em andamento
 }
 
 export interface UpdateBillingPaymentParams {

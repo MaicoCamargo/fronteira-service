@@ -3,15 +3,19 @@ import { HttpStatusCode } from 'axios';
 export class IntegrationError extends Error {
     statusCode: number;
     message: any;
-    constructor(statusCode: number, stack: string, response: any) {
+    constructor(statusCode: number, stack: string, response: any, code?: string) {
         super('Integration Error');
         this.name = 'Integration Error';
         this.stack = stack;
-        this.statusCode = this.mapper(statusCode, response).status;
-        this.message = this.mapper(statusCode, response).message;
+        const mapped = this.mapper(statusCode, response, code);
+        this.statusCode = mapped.status;
+        this.message = mapped.message;
     }
 
-    private mapper(statusCode: number, response: any): { status: number; message: any } {
+    private mapper(statusCode: number, response: any, code?: string): { status: number; message: any } {
+        if (code === 'ECONNABORTED' || code === 'ETIMEDOUT') {
+            return { message: 'Tempo de resposta do serviço excedido', status: HttpStatusCode.GatewayTimeout };
+        }
         if (HttpStatusCode.Unauthorized === statusCode) {
             return { message: 'Credenciais Inválidas', status: HttpStatusCode.Unauthorized };
         }
@@ -27,5 +31,7 @@ export class IntegrationError extends Error {
         if (HttpStatusCode.NotFound === statusCode) {
             return { message: 'Recurso não encontrado', status: HttpStatusCode.NotFound };
         }
+        // 4xx/5xx sem mapeamento (ex.: 422) ou falha de rede: nunca repassar 401/403 de outro servico
+        return { message: 'Bad Gateway', status: HttpStatusCode.BadGateway };
     }
 }
