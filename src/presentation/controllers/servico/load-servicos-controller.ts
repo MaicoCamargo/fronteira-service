@@ -1,11 +1,17 @@
 import { Controller, HttpRequest, HttpResponse } from '../../protocols';
 import { LoadServicos, LoadServicosParams } from '@/domain/usecases/servico/load-servicos';
-import { ok } from '../../helpers/http';
+import { badRequest, ok } from '../../helpers/http';
+import { invalidDateParam } from '../../helpers/date-params';
+import { InvalidParamError } from '../../errors';
 
 export class LoadServicosController implements Controller {
     constructor(private readonly loadServicos: LoadServicos) {}
 
     async handle(httpRequest: HttpRequest): Promise<HttpResponse> {
+        const invalid = invalidDateParam(httpRequest.query);
+        if (invalid) {
+            return badRequest(new InvalidParamError(invalid));
+        }
         const params: LoadServicosParams = {
             ...httpRequest.query
         };
