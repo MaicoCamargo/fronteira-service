@@ -1,7 +1,8 @@
 import { UpdateServicoController } from './update-servico-controller';
 import { UpdateServico, UpdateServicoParams } from '@/domain/usecases/servico/update-servico';
 import { ServicoModel } from '@/domain/models/servico-model';
-import { badRequest, ok, serverError } from '../../helpers/http';
+import { badRequest, ok, serverError, unprocessableEntity } from '../../helpers/http';
+import { ReferenceNotFoundError } from '@/domain/errors/reference-not-found-error';
 import { InvalidParamError, MissingParamError } from '../../errors';
 import { mockFakeServicoModel } from '../../../../tests/mock/mock-servico';
 
@@ -42,6 +43,15 @@ describe('UpdateServicoController', () => {
         const response = await sut.handle(makeRequest({ ...makeBody(), itens }));
         expect(response).toEqual(badRequest(new MissingParamError('itens')));
         expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('Deve retornar 422 se um registro referenciado nao existir', async () => {
+        const { sut, updateServicoStub } = makeSut();
+        const error = new ReferenceNotFoundError('peca_id', '10');
+        jest.spyOn(updateServicoStub, 'update').mockRejectedValueOnce(error);
+        const response = await sut.handle(makeRequest());
+        expect(response).toEqual(unprocessableEntity(error));
+        expect(response.statusCode).toBe(422);
     });
 
     test('Deve retornar 500 se UpdateServico lançar uma exceção', async () => {
