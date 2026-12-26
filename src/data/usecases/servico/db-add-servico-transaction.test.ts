@@ -1,3 +1,4 @@
+import { ReferenceNotFoundError } from '@/domain/errors/reference-not-found-error';
 import { DbAddServico } from './db-add-servico';
 import { KnexHelper } from '@/infra/db/pg/helpers/knex-helper';
 import { KnexTransactionManager } from '@/infra/db/pg/knex-transaction-manager';
@@ -89,5 +90,20 @@ describe('DbAddServico com banco real e transação', () => {
         expect(await KnexHelper.forTenant().table('servico_mecanico')).toHaveLength(0);
         const [unchanged] = await KnexHelper.forTenant().table('carro').where({ id_carro: carro.id_carro });
         expect(unchanged.quilometragem).toBe(carro.quilometragem);
+    });
+
+    test('Deve lancar ReferenceNotFoundError e nao persistir nada quando o carro nao existir', async () => {
+        const params = { ...makeParams(), carro: { ...makeParams().carro, id: 999999 } };
+        const promise = makeSut(makeSaveServicoBilling()).add(params);
+        await expect(promise).rejects.toBeInstanceOf(ReferenceNotFoundError);
+        await expect(promise).rejects.toThrow('carro nao encontrado');
+        expect(await KnexHelper.forTenant().table('servico')).toHaveLength(0);
+    });
+
+    test('Deve lancar ReferenceNotFoundError e nao persistir nada quando um item nao existir', async () => {
+        const params = { ...makeParams(), itens: [{ ...mockFakeAddItemParams(), id: 999999 }] };
+        await expect(makeSut(makeSaveServicoBilling()).add(params)).rejects.toBeInstanceOf(ReferenceNotFoundError);
+        expect(await KnexHelper.forTenant().table('servico')).toHaveLength(0);
+        expect(await KnexHelper.forTenant().table('nota_fiscal')).toHaveLength(0);
     });
 });

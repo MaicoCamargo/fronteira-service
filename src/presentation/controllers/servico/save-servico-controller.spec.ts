@@ -2,7 +2,8 @@ import { SaveServicoController } from './save-servico-controller';
 import { AddServico, AddServicoParams } from '@/domain/usecases/servico/add-servico';
 import { ServicoModel } from '@/domain/models/servico-model';
 import { Wrapper } from '@/main/protocols/http-wrapper';
-import { badRequest, ok, serverError } from '../../helpers/http';
+import { badRequest, ok, serverError, unprocessableEntity } from '../../helpers/http';
+import { ReferenceNotFoundError } from '@/domain/errors/reference-not-found-error';
 import { MissingParamError } from '../../errors';
 import { mockFakeAddServicoParams, mockFakeServicoModel } from '../../../../tests/mock/mock-servico';
 
@@ -30,6 +31,15 @@ describe('SaveServicoController', () => {
         expect(response).toEqual(badRequest(new MissingParamError('itens')));
         expect(response.statusCode).toBe(400);
         expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('Deve retornar 422 se um registro referenciado nao existir', async () => {
+        const { sut, addServicoStub } = makeSut();
+        const error = new ReferenceNotFoundError('carro_id');
+        jest.spyOn(addServicoStub, 'add').mockRejectedValueOnce(error);
+        const response = await sut.handle({ body: mockFakeAddServicoParams() });
+        expect(response).toEqual(unprocessableEntity(error));
+        expect(response.statusCode).toBe(422);
     });
 
     test('Deve retornar 500 se AddServico lançar uma exceção', async () => {

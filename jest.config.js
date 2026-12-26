@@ -17,6 +17,7 @@ module.exports = {
     coverageDirectory: 'coverage',
     coverageProvider: 'babel',
     testEnvironment: 'node',
+    setupFiles: ['<rootDir>/jest.setup-env.js'],
     transform: {
         '.+\\.ts$': 'ts-jest'
     },

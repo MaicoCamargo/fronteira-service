@@ -10,6 +10,10 @@ export const badRequest = (error: Error): HttpResponse => {
     return { statusCode: 400, body: error };
 };
 
+export const unprocessableEntity = (error: Error): HttpResponse => {
+    return { statusCode: 422, body: error };
+};
+
 /**
  * It returns an object with a statusCode of 500 and a body of a new ServerError object
  * @returns An object with two properties: statusCode and body.

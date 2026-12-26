@@ -2,6 +2,7 @@ import { KnexTransactionManager } from './knex-transaction-manager';
 import { KnexHelper } from '@/infra/db/pg/helpers/knex-helper';
 import { ItemPgRepository } from '@/infra/db/pg/item-pg-repository';
 import { mockFakeSaveItemModel } from '../../../../tests/mock/mock-item';
+import { ReferenceNotFoundError } from '@/domain/errors/reference-not-found-error';
 import { transactionScope } from '@/infra/db/pg/helpers/knex-helper';
 
 const countItens = async (nome: string): Promise<number> => {
@@ -70,5 +71,24 @@ describe('KnexTransactionManager', () => {
         await sut.run(async () => undefined);
         await itemRepository.save({ ...mockFakeSaveItemModel(), nome });
         expect(await countItens(nome)).toBe(1);
+    });
+
+    test('Deve traduzir violacao de chave estrangeira em ReferenceNotFoundError e desfazer as escritas', async () => {
+        const sut = new KnexTransactionManager();
+        const promise = sut.run(async () => {
+            await itemRepository.save({ ...mockFakeSaveItemModel(), nome });
+            await KnexHelper.forTenant().table('servico_peca').insert({ servico_id: 999999, peca_id: 999999 });
+        });
+        await expect(promise).rejects.toBeInstanceOf(ReferenceNotFoundError);
+        expect(await countItens(nome)).toBe(0);
+    });
+
+    test('Nao deve traduzir outros erros', async () => {
+        const sut = new KnexTransactionManager();
+        await expect(
+            sut.run(async () => {
+                throw new Error('outro erro');
+            })
+        ).rejects.toThrow('outro erro');
     });
 });
