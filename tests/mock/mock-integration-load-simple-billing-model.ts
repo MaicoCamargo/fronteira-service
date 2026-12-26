@@ -14,7 +14,6 @@ export const makeIntegrationLoadSimpleBillingModel = (): IntegrationLoadSimpleBi
     user: makeSaveSimpleBillingIntegrationModel().user,
     payments: [
         {
-            id: 59,
             value: makeSaveSimpleBillingIntegrationModel().payments[0].value,
             installment: makeSaveSimpleBillingIntegrationModel().payments[0].installments,
             type: {
@@ -26,7 +25,16 @@ export const makeIntegrationLoadSimpleBillingModel = (): IntegrationLoadSimpleBi
                 name: 'PAID/COMPLETED',
                 id: 2,
                 date: new Date('2025-05-17T16:32:57.441384326')
-            }
+            },
+            installments: [
+                {
+                    code: 'PXXXXXX1',
+                    installment: 1,
+                    value: makeSaveSimpleBillingIntegrationModel().payments[0].value,
+                    expirationDate: new Date('2025-06-02T23:59:59.441346212'),
+                    status: { name: 'PAID/COMPLETED', id: 2, date: new Date('2025-05-17T16:32:57.441384326') }
+                }
+            ]
         }
     ],
     status: 'COMPLETED',

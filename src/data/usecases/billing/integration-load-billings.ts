@@ -45,7 +45,6 @@ export class IntegrationLoadBillings implements LoadBillings {
             createdAt: loaded.createdAt,
             user: loaded.user,
             payments: loaded.payments.map((payment) => ({
-                id: payment.id,
                 value: payment.value,
                 installment: payment.installment,
                 type: {
@@ -57,7 +56,8 @@ export class IntegrationLoadBillings implements LoadBillings {
                     name: payment.status.name,
                     id: payment.status.id,
                     date: payment.status.date
-                }
+                },
+                installments: payment.installments
             })),
             status: loaded.status,
             code: loaded.code

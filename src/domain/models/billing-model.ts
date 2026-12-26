@@ -9,13 +9,21 @@ interface PaymentStatus {
     date: Date;
 }
 
+export interface Installment {
+    code: string;
+    installment: number;
+    value: number;
+    expirationDate: Date;
+    status: PaymentStatus;
+}
+
 interface Payment {
-    id: number;
     value: number;
     installment: number;
     type: PaymentType;
     expirationDate: Date;
     status: PaymentStatus;
+    installments?: Installment[];
 }
 
 export interface BillingModel {
