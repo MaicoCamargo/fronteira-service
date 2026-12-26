@@ -19,6 +19,7 @@ export class AxiosHelper {
             headers: {
                 'Content-Type': 'application/json'
             },
+            timeout: 10000,
             httpAgent: this.agent,
             httpsAgent: this.agent
         });
@@ -40,7 +41,7 @@ export class AxiosHelper {
                     }`
                 );
                 throw await Promise.reject(
-                    new IntegrationError(error.response?.status, error.stack, error.response?.data)
+                    new IntegrationError(error.response?.status, error.stack, error.response?.data, error.code)
                 );
             }
         );

@@ -29,7 +29,7 @@ export class IntegrationLoadBillings implements LoadBillings {
             queryParams.endDate = MomentAdapter.format(params.endDate);
         }
         if (params.order) {
-            const wrapperDbOrderModel = await this.loadServicosRepository.load({ params: { code: params.code } });
+            const wrapperDbOrderModel = await this.loadServicosRepository.load({ params: { code: params.order } });
             if (wrapperDbOrderModel.content.length > 0) {
                 queryParams.order = wrapperDbOrderModel.content[0].id_servico;
             }
