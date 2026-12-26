@@ -47,7 +47,7 @@ describe('UpdateServicoController', () => {
 
     test('Deve retornar 422 se um registro referenciado nao existir', async () => {
         const { sut, updateServicoStub } = makeSut();
-        const error = new ReferenceNotFoundError('peca_id', '10');
+        const error = new ReferenceNotFoundError('peca_id');
         jest.spyOn(updateServicoStub, 'update').mockRejectedValueOnce(error);
         const response = await sut.handle(makeRequest());
         expect(response).toEqual(unprocessableEntity(error));

@@ -1,6 +1,6 @@
 export class ReferenceNotFoundError extends Error {
-    constructor(readonly field: string, readonly value: string) {
-        super(`${field} ${value} nao encontrado`);
+    constructor(readonly field: string) {
+        super(`${field.replace(/_id$/, '')} nao encontrado`);
         this.name = 'ReferenceNotFoundError';
     }
 }

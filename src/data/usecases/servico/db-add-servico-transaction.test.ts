@@ -94,7 +94,9 @@ describe('DbAddServico com banco real e transação', () => {
 
     test('Deve lancar ReferenceNotFoundError e nao persistir nada quando o carro nao existir', async () => {
         const params = { ...makeParams(), carro: { ...makeParams().carro, id: 999999 } };
-        await expect(makeSut(makeSaveServicoBilling()).add(params)).rejects.toBeInstanceOf(ReferenceNotFoundError);
+        const promise = makeSut(makeSaveServicoBilling()).add(params);
+        await expect(promise).rejects.toBeInstanceOf(ReferenceNotFoundError);
+        await expect(promise).rejects.toThrow('carro nao encontrado');
         expect(await KnexHelper.forTenant().table('servico')).toHaveLength(0);
     });
 
