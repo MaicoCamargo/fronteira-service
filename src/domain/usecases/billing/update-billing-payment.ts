@@ -18,7 +18,7 @@ export enum PaymentStatusParams {
 }
 
 export interface UpdateBillingPaymentParams {
-    id: number;
+    code: string;
     status: PaymentStatusParams;
     value: number;
     type: PaymentTypeParams;

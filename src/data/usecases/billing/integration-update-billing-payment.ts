@@ -12,7 +12,7 @@ export class IntegrationUpdateBillingPayment implements UpdateBillingPayment {
 
     async update(payment: UpdateBillingPaymentParams): Promise<Wrapper<IntegrationLoadSimpleBillingModel>> {
         return await this.updateBillingPaymentIntegration.updatePayment({
-            id: payment.id,
+            code: payment.code,
             value: payment.value,
             type: BillingPaymentTypeIntegrationModel[payment.type],
             status: BillingPaymentStatusIntegrationModel[payment.status]

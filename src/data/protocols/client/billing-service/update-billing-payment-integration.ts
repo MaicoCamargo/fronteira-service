@@ -18,7 +18,7 @@ export enum BillingPaymentStatusIntegrationModel {
 }
 
 export interface UpdateBillingPaymentIntegrationModel {
-    id: number;
+    code: string;
     status: BillingPaymentStatusIntegrationModel;
     value: number;
     type: BillingPaymentTypeIntegrationModel;

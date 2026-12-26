@@ -37,12 +37,12 @@ export class IntegrationSaveServicoBilling implements SaveServicoBilling {
             amount: saved.amount,
             createdAt: saved.createdAt,
             payments: saved.payments.map((payment) => ({
-                id: payment.id,
                 status: payment.status,
                 type: payment.type,
                 value: payment.value,
                 expirationDate: payment.expirationDate,
-                installment: payment.installment
+                installment: payment.installment,
+                installments: payment.installments
             })),
             status: saved.status,
             code: saved.code

@@ -26,4 +26,39 @@ describe('IntegrationLoadBillings', () => {
         await sut.load({ service: 1, page: 1, size: 10, code: 'BILLING-9' });
         expect(loadServicosRepository.load).not.toBeCalled();
     });
+
+    test('repassa code do pagamento e installments[] por parcela', async () => {
+        const { sut, loadBillingsIntegration } = makeSut();
+        const installments = [
+            {
+                code: 'PK3M7Q2X',
+                installment: 1,
+                value: 50,
+                expirationDate: new Date('2026-01-10T00:00:00Z'),
+                status: { name: 'PENDING', id: 1, date: new Date('2026-01-01T00:00:00Z') }
+            }
+        ];
+        loadBillingsIntegration.load.mockResolvedValue({
+            content: [
+                {
+                    id: 1,
+                    code: 'B12345',
+                    payments: [
+                        {
+                            value: 100,
+                            installment: 2,
+                            type: { name: 'CREDIT_CARD', id: 3 },
+                            expirationDate: new Date('2026-01-10T00:00:00Z'),
+                            status: { name: 'PENDING', id: 1, date: new Date('2026-01-01T00:00:00Z') },
+                            installments
+                        }
+                    ]
+                }
+            ],
+            pagination: undefined
+        } as any);
+        const { content } = await sut.load({ service: 1, page: 1, size: 10 });
+        expect(content[0].payments[0].installments).toEqual(installments);
+        expect(content[0].payments[0]).not.toHaveProperty('id');
+    });
 });

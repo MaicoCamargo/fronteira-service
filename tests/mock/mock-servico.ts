@@ -87,7 +87,6 @@ export const mockFakeServicoModelList = (): ServicoModel[] => [
             id: 44,
             payments: [
                 {
-                    id: 59,
                     value: 1,
                     status: {
                         name: 'PAID/COMPLETED',
@@ -99,7 +98,16 @@ export const mockFakeServicoModelList = (): ServicoModel[] => [
                         name: 'CASH_ON_DELIVERY',
                         id: 3
                     },
-                    installment: 1
+                    installment: 1,
+                    installments: [
+                        {
+                            code: 'PXXXXXX1',
+                            installment: 1,
+                            value: 1,
+                            expirationDate: new Date('2025-06-03T02:59:59.441Z'),
+                            status: { name: 'PAID/COMPLETED', id: 2, date: new Date('2025-05-17T19:32:57.441Z') }
+                        }
+                    ]
                 }
             ],
             createdAt: new Date('2025-05-17T19:32:57.441Z'),

@@ -1,3 +1,5 @@
+import { Installment } from '@/domain/models/billing-model';
+
 export interface IntegrationLoadSimpleBillingModel {
     id: number;
     name: string;
@@ -6,23 +8,21 @@ export interface IntegrationLoadSimpleBillingModel {
     order: string;
     user: number;
     createdAt: Date;
-    payments: [
-        {
+    payments: Array<{
+        value: number;
+        installment: number;
+        type: {
+            name: string;
             id: number;
-            value: number;
-            installment: number;
-            type: {
-                name: string;
-                id: number;
-            };
-            expirationDate: Date;
-            status: {
-                name: string;
-                id: number;
-                date: Date;
-            };
-        }
-    ];
+        };
+        expirationDate: Date;
+        status: {
+            name: string;
+            id: number;
+            date: Date;
+        };
+        installments?: Installment[];
+    }>;
     status: string;
     code: string;
 }
