@@ -5,7 +5,8 @@ import { PageFilter } from '../../../main/protocols/page-filter';
 import { Wrapper } from '../../../main/protocols/http-wrapper';
 import { ServicoModel } from '../../../domain/models/servico-model';
 import { mockFakeServicoModelList } from '../../../../tests/mock/mock-servico';
-import { ok } from '../../helpers/http';
+import { badRequest, ok } from '../../helpers/http';
+import { InvalidParamError } from '../../errors';
 import { mockDateAdapter } from '../../../../tests/helper/mock-date-adapter';
 
 describe('LoadServicosController', () => {
@@ -23,6 +24,14 @@ describe('LoadServicosController', () => {
         const pageFilter: PageFilter = { page: 1, size: 10 };
         sut.handle(makeFakeHttpRequest({ query: pageFilter }));
         expect(spy).toHaveBeenCalledWith(pageFilter);
+    });
+
+    test('Deve retornar 400 se startDate nao for YYYY-MM-DD', async () => {
+        const { sut, loadServicosStub } = makeSut();
+        const spy = jest.spyOn(loadServicosStub, 'load');
+        const response = await sut.handle({ query: { startDate: 'Tue Dec 01 2026 00:00:00 GMT-0300' } });
+        expect(response).toEqual(badRequest(new InvalidParamError('startDate')));
+        expect(spy).not.toBeCalled();
     });
 
     test('Deve Retornar 200 com os valores corretos', async () => {
