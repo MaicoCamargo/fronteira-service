@@ -17,9 +17,9 @@ export class LogControllerDecorator implements Controller {
         const httpResponse = await this.controller.handle(httpRequest);
         const msg = `${name} -> ${httpResponse.statusCode} ${Date.now() - start}ms`;
         if (httpResponse.statusCode >= 500) logger.error('controller', `${msg}: ${String(httpResponse.body?.message)}`);
-        else if (httpResponse.statusCode >= 400)
+        else if (httpResponse.statusCode >= 400) {
             logger.warn('controller', `${msg}: ${String(httpResponse.body?.message)}`);
-        else logger.info('controller', msg);
+        } else logger.info('controller', msg);
         if (httpResponse.statusCode >= 300) {
             await this.logErrorRepository.logError(httpResponse.body.stack);
         }
