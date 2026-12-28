@@ -5,6 +5,7 @@ export const ENV = {
     NODE_ENV: process.env.NODE_ENV || 'test',
     MONGO_URL: process.env.MONGO_URL || 'mongodb://172.17.0.3:27017/fronteira-test',
     PORT: process.env.PORT || 5050,
+    LOG_LEVEL: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'test' ? 'error' : 'info'),
     DB_POSTGRES: {
         HOST: process.env.DB_POSTGRES_HOST || '127.0.0.1',
         PORT: process.env.DB_POSTGRES_PORT || 5432,
