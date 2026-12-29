@@ -1,3 +1,4 @@
+import { logger } from '@/utils/logger';
 import { LoadServicos, LoadServicosParams } from '@/domain/usecases/servico/load-servicos';
 import { Wrapper } from '@/main/protocols/http-wrapper';
 import { IncludedItemModel, ServicoModel } from '@/domain/models/servico-model';
@@ -42,10 +43,13 @@ export class DbLoadServicos implements LoadServicos {
         const cacheKey = this.generateCacheKey(params);
         const cached = await this.getCacheRepository.get<Wrapper<ServicoModel[]>>(cacheKey);
         if (cached) {
+            logger.info('usecase', `listar servicos: ${cached.content.length} carregados do cache`);
             return cached;
         }
 
+        logger.info('usecase', 'listar servicos: cache vazio, buscando no banco');
         const loaded = await this.loadServicosRepository.load(filters);
+        logger.info('usecase', `listar servicos: ${loaded.content.length} carregados do banco`);
         const servicos: Array<Promise<ServicoModel>> = loaded.content.map(async (item) => ({
             lastUpdate: item.last_updated,
             id: item.id_servico,
