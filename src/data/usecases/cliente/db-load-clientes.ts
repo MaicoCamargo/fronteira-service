@@ -1,3 +1,4 @@
+import { logger } from '@/utils/logger';
 import { LoadClientes, LoadClientesParams } from '@/domain/usecases/cliente/load-clientes';
 import { ClienteModel } from '@/domain/models/cliente-model';
 import { LoadClientesDbFilter, LoadClientesRepository } from '../../protocols/db/cliente/load-clientes-repository';
@@ -33,10 +34,13 @@ export class DbLoadClientes implements LoadClientes {
         const cacheKey = this.generateCacheKey(params);
         const cached = await this.getCacheRepository.get<Wrapper<ClienteModel[]>>(cacheKey);
         if (cached) {
+            logger.info('usecase', `listar clientes: ${cached.content.length} carregados do cache`);
             return cached;
         }
 
+        logger.info('usecase', 'listar clientes: cache vazio, buscando no banco');
         const model = await this.loadClientesRepository.load(filters);
+        logger.info('usecase', `listar clientes: ${model.content.length} carregados do banco`);
         const clientes: Array<Promise<ClienteModel>> = model.content.map(async (row: DbClienteModel) => ({
             id: row.id_cliente,
             cpf: row.cpf,

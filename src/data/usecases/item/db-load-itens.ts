@@ -1,3 +1,4 @@
+import { logger } from '@/utils/logger';
 import { LoadItemsParams, LoadItens } from '@/domain/usecases/item/load-itens';
 import { ItemModel } from '@/domain/models/item-model';
 import { DbItemsDbFilter, LoadItensRepository } from '../../protocols/db/item/load-itens-repository';
@@ -17,6 +18,7 @@ export class DbLoadItens implements LoadItens {
         const cacheKey = this.generateCacheKey(params);
         const cached = await this.getCacheRepository.get<Wrapper<ItemModel[]>>(cacheKey);
         if (cached) {
+            logger.info('usecase', `listar itens: ${cached.content.length} carregados do cache`);
             return cached;
         }
         const filters: Filter<DbItemsDbFilter> = {};
@@ -27,7 +29,9 @@ export class DbLoadItens implements LoadItens {
                 filters.pageFilter = { page, size };
             }
         }
+        logger.info('usecase', 'listar itens: cache vazio, buscando no banco');
         const model = await this.loadItensRepository.load(filters);
+        logger.info('usecase', `listar itens: ${model.content.length} carregados do banco`);
         const itens: ItemModel[] = model.content.map((item) => ({
             nome: item.nome,
             marca: item.marca,
