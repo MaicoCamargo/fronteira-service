@@ -1,3 +1,4 @@
+import { totalItem, valorServico } from './servico-total';
 import { DbServicoModel } from '../../models/db-servico-model';
 import { AddServico, AddServicoParams } from '@/domain/usecases/servico/add-servico';
 import { IncludedItemModel, ServicoModel } from '@/domain/models/servico-model';
@@ -43,7 +44,7 @@ export class DbAddServico implements AddServico {
 
     private async create(params: AddServicoParams): Promise<ServicoModel> {
         const model: SaveServicoModel = {
-            valor: params.valor,
+            valor: valorServico(params.itens),
             quilometragem: params.quilometragem,
             descricao: params.descricao,
             carro_id: params.carro.id,
@@ -77,7 +78,7 @@ export class DbAddServico implements AddServico {
         const model: SaveIncludedItemModel[] = itens.map((item) => ({
             servico_id: idServico,
             peca_id: item.id,
-            valor_total: item.quantidade * item.valor,
+            valor_total: totalItem(item),
             quantidade: item.quantidade,
             valor_por_unidade: item.valor
         }));
@@ -107,7 +108,7 @@ export class DbAddServico implements AddServico {
             servicoId,
             clienteId: servico.cliente.id,
             carroId: servico.carro.id,
-            valor: servico.valor,
+            valor: valorServico(servico.itens),
             description: servico.billing?.description,
             payments: servico.billing?.payments
         });

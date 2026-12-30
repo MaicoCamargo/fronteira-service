@@ -1,3 +1,4 @@
+import { totalItem, valorServico } from './servico-total';
 import { UpdateServico, UpdateServicoParams } from '@/domain/usecases/servico/update-servico';
 import { IncludedItemModel, ServicoModel } from '@/domain/models/servico-model';
 import { UpdateServicoModel, UpdateServicoRepository } from '../../protocols/db/servico/update-servico-repository';
@@ -52,7 +53,7 @@ export class DbUpdateServico implements UpdateServico {
         const model: UpdateServicoModel = {
             id_servico: params.id,
             descricao: params.descricao,
-            valor: params.valor,
+            valor: valorServico(params.itens),
             carro_id: params.carro.id,
             quilometragem: params.quilometragem
         };
@@ -121,7 +122,7 @@ export class DbUpdateServico implements UpdateServico {
                 servico_id: servicoId,
                 quantidade: item.quantidade,
                 valor_por_unidade: item.valor,
-                valor_total: item.quantidade * item.valor
+                valor_total: totalItem(item)
             };
             const updated = await this.updateIncludedItemRepository.update(model);
             if (!updated) {
@@ -159,7 +160,7 @@ export class DbUpdateServico implements UpdateServico {
             servicoId: order.id,
             clienteId: order.cliente.id,
             carroId: order.carro.id,
-            valor: order.valor
+            valor: valorServico(order.itens)
         });
     }
 }
