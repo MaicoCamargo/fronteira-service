@@ -78,7 +78,18 @@ describe('DbAddServico Use Case', () => {
         const { sut, saveServicoRepositoryStub } = makeSut();
         const saveSpy = jest.spyOn(saveServicoRepositoryStub, 'save');
         await sut.add(mockFakeAddServicoParams());
-        expect(saveSpy).toHaveBeenCalledWith(mockFakeSaveServicoModel());
+        // itens do mock: 1 x 1 (o valor 100 enviado pelo cliente e ignorado)
+        expect(saveSpy).toHaveBeenCalledWith({ ...mockFakeSaveServicoModel(), valor: 1 });
+    });
+
+    test('Deve calcular o valor pela soma dos itens arredondada (3 x 0,10 = 0,30), ignorando o valor enviado', async () => {
+        const { sut, saveServicoRepositoryStub, saveServicoBillingStub } = makeSut();
+        const saveSpy = jest.spyOn(saveServicoRepositoryStub, 'save');
+        const billingSpy = jest.spyOn(saveServicoBillingStub, 'save');
+        const params = mockFakeAddServicoParams();
+        await sut.add({ ...params, valor: 999, itens: [{ ...params.itens[0], quantidade: 3, valor: 0.1 }] });
+        expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({ valor: 0.3 }));
+        expect(billingSpy).toHaveBeenCalledWith(expect.objectContaining({ valor: 0.3 }));
     });
 
     test('Deve chamar SaveIncludedItensRepository com os valores corretos', async () => {
@@ -111,7 +122,7 @@ describe('DbAddServico Use Case', () => {
             servicoId: mockFakeDbServicoModel().id_servico,
             clienteId: params.cliente.id,
             carroId: params.carro.id,
-            valor: params.valor,
+            valor: 1,
             description: params.billing.description,
             payments: params.billing.payments
         });

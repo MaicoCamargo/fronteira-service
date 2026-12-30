@@ -1,3 +1,4 @@
+import { valorServico } from './servico-total';
 import { UpdateServicoModel, UpdateServicoRepository } from '../../protocols/db/servico/update-servico-repository';
 import { DbUpdateServico } from './db-update-servico';
 import { DbServicoModel } from '../../models/db-servico-model';
@@ -95,8 +96,18 @@ describe('DbUpdateServico Use Case', () => {
             servicoId: params.id,
             clienteId: params.cliente.id,
             carroId: params.carro.id,
-            valor: params.valor
+            valor: valorServico(params.itens)
         });
+    });
+
+    test('Deve calcular o valor pela soma dos itens arredondada (3 x 0,10 = 0,30), ignorando o valor enviado', async () => {
+        const { sut, saveServicoBillingStub, updateServicoRepositoryStub } = makeSut();
+        const billingSpy = jest.spyOn(saveServicoBillingStub, 'save');
+        const updateSpy = jest.spyOn(updateServicoRepositoryStub, 'update');
+        const params = makeFakeUpdatedServicoModel();
+        await sut.update({ ...params, valor: 999, itens: [{ ...params.itens[0], quantidade: 3, valor: 0.1 }] });
+        expect(updateSpy).toHaveBeenCalledWith(expect.objectContaining({ valor: 0.3 }));
+        expect(billingSpy).toHaveBeenCalledWith(expect.objectContaining({ valor: 0.3 }));
     });
 
     test('Deve lançar uma exceção se SaveServicoBilling lançar uma exceção', async () => {
