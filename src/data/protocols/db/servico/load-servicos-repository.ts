@@ -10,6 +10,7 @@ export interface LoadServicosDbFilter {
     placa?: string;
     cliente?: string;
     code?: string;
+    excluirServicoIds?: number[];
 }
 
 export interface LoadServicosRepository {

@@ -1,5 +1,9 @@
 import { LoadServicosDbFilter, LoadServicosRepository } from '../../protocols/db/servico/load-servicos-repository';
-import { DbLoadServicos } from './db-load-servicos';
+import { DbLoadServicos, STATUS_COBRANCA_NAO_PENDENTES } from './db-load-servicos';
+import {
+    LoadBillingsIntegration,
+    LoadBillingsIntegrationParams
+} from '@/data/protocols/client/billing-service/load-billings-integration';
 import { mockFakeDbServicoModelList, mockFakeServicoModelList } from '../../../../tests/mock/mock-servico';
 import { Wrapper } from '@/main/protocols/http-wrapper';
 import { DbServicoModel } from '../../models/db-servico-model';
@@ -47,6 +51,61 @@ describe('DbLoadServicos Use Case', () => {
         const loadSpy = jest.spyOn(loadServicosRepositoryStub, 'load');
         await sut.load();
         expect(loadSpy).toHaveBeenCalled();
+    });
+
+    describe('statusCobranca=PENDING', () => {
+        const pendentes = { page: 1, size: 10, statusCobranca: 'PENDING' } as LoadServicosParams;
+
+        test('Deve pedir ao billing todos os status menos PENDING e excluir esses servicos da listagem', async () => {
+            const { sut, loadBillingsIntegrationStub, loadServicosRepositoryStub } = makeSut();
+            const billingSpy = jest.spyOn(loadBillingsIntegrationStub, 'load').mockResolvedValueOnce({
+                content: [{ order: '7' }, { order: '9' }, { order: 'x' }] as IntegrationLoadSimpleBillingModel[],
+                pagination: { lastPage: 1 } as Wrapper<unknown>['pagination']
+            });
+            const repoSpy = jest.spyOn(loadServicosRepositoryStub, 'load');
+            await sut.load(pendentes);
+            expect(billingSpy).toHaveBeenCalledWith({
+                status: STATUS_COBRANCA_NAO_PENDENTES.join(','),
+                size: 100,
+                page: 1
+            });
+            expect(repoSpy).toHaveBeenCalledWith({
+                pageFilter: { page: 1, size: 10 },
+                params: { excluirServicoIds: [7, 9] }
+            });
+        });
+
+        test('Deve percorrer todas as paginas do billing', async () => {
+            const { sut, loadBillingsIntegrationStub, loadServicosRepositoryStub } = makeSut();
+            const billingSpy = jest.spyOn(loadBillingsIntegrationStub, 'load').mockImplementation(async ({ page }) => ({
+                content: [{ order: String(page) }] as IntegrationLoadSimpleBillingModel[],
+                pagination: { lastPage: 3 } as Wrapper<unknown>['pagination']
+            }));
+            const repoSpy = jest.spyOn(loadServicosRepositoryStub, 'load');
+            await sut.load(pendentes);
+            expect(billingSpy).toHaveBeenCalledTimes(3);
+            expect(repoSpy).toHaveBeenCalledWith(expect.objectContaining({ params: { excluirServicoIds: [1, 2, 3] } }));
+        });
+
+        test('Nao deve ler nem gravar no cache', async () => {
+            const { sut, redisCacheRepository } = makeSut();
+            const getSpy = jest.spyOn(redisCacheRepository, 'get');
+            const setSpy = jest.spyOn(redisCacheRepository, 'set');
+            await sut.load(pendentes);
+            expect(getSpy).not.toHaveBeenCalled();
+            expect(setSpy).not.toHaveBeenCalled();
+        });
+
+        test('Deve lançar uma exceção se o billing lançar uma exceção', async () => {
+            const { sut, loadBillingsIntegrationStub } = makeSut();
+            jest.spyOn(loadBillingsIntegrationStub, 'load').mockImplementationOnce(throwError);
+            await expect(sut.load(pendentes)).rejects.toThrow();
+        });
+
+        test('Os status pedidos ao billing sao todos menos PENDING', () => {
+            const todos = ['PENDING', 'COMPLETED', 'FAILED', 'LATE', 'CANCELED', 'REFUND', 'IN_PROGRESS'];
+            expect([...STATUS_COBRANCA_NAO_PENDENTES, 'PENDING'].sort()).toEqual(todos.sort());
+        });
     });
 
     test('Deve retornar uma lista de serviços em caso de sucesso', async () => {
@@ -178,6 +237,7 @@ interface SutTypes {
     loadNotaFiscalByIdServicoRepositoryStub: LoadNotaFiscalByIdServicoRepository;
     loadMechanicsByIdServicoRepositoryStub: LoadMechanicsByIdServicoRepository;
     loadBillingByOrderIdIntegrationStub: LoadBillingByOrderIdIntegration;
+    loadBillingsIntegrationStub: LoadBillingsIntegration;
     redisCacheRepository: RedisCacheRepository;
 }
 
@@ -189,6 +249,7 @@ const makeSut = (): SutTypes => {
     const loadNotaFiscalByIdServicoRepositoryStub = makeLoadNotaFiscalByIdServicoRepository();
     const loadMechanicsByIdServicoRepositoryStub = makeLoadMechanicsByIdServicoRepository();
     const loadBillingByOrderIdIntegrationStub = makeLoadBillingByOrderIdIntegration();
+    const loadBillingsIntegrationStub = makeLoadBillingsIntegration();
     const redisCacheRepository = makeRedisCacheRepository();
     const sut = new DbLoadServicos(
         loadServicosRepositoryStub,
@@ -199,7 +260,8 @@ const makeSut = (): SutTypes => {
         loadMechanicsByIdServicoRepositoryStub,
         loadBillingByOrderIdIntegrationStub,
         redisCacheRepository,
-        redisCacheRepository
+        redisCacheRepository,
+        loadBillingsIntegrationStub
     );
     return {
         sut,
@@ -210,6 +272,7 @@ const makeSut = (): SutTypes => {
         loadNotaFiscalByIdServicoRepositoryStub,
         loadMechanicsByIdServicoRepositoryStub,
         loadBillingByOrderIdIntegrationStub,
+        loadBillingsIntegrationStub,
         redisCacheRepository
     };
 };
@@ -265,6 +328,16 @@ const makeLoadMechanicsByIdServicoRepository = (): LoadMechanicsByIdServicoRepos
     }
 
     return new LoadMechanicsByIdServicoRepositoryStub();
+};
+
+const makeLoadBillingsIntegration = (): LoadBillingsIntegration => {
+    class LoadBillingsIntegrationStub implements LoadBillingsIntegration {
+        async load(params: LoadBillingsIntegrationParams): Promise<Wrapper<IntegrationLoadSimpleBillingModel[]>> {
+            return { content: [], pagination: { lastPage: 1 } as Wrapper<unknown>['pagination'] };
+        }
+    }
+
+    return new LoadBillingsIntegrationStub();
 };
 
 const makeLoadBillingByOrderIdIntegration = (): LoadBillingByOrderIdIntegration => {

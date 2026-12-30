@@ -28,6 +28,7 @@ export const makeDbLoadServicos = (): DbLoadServicos => {
         mechanicPgRepository,
         billingServiceIntegration,
         redisCacheRepository,
-        redisCacheRepository
+        redisCacheRepository,
+        billingServiceIntegration
     );
 };

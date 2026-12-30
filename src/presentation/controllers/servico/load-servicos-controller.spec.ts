@@ -34,6 +34,21 @@ describe('LoadServicosController', () => {
         expect(spy).not.toBeCalled();
     });
 
+    test('Deve retornar 400 se statusCobranca for diferente de PENDING', async () => {
+        const { sut, loadServicosStub } = makeSut();
+        const spy = jest.spyOn(loadServicosStub, 'load');
+        const response = await sut.handle({ query: { statusCobranca: 'COMPLETED' } });
+        expect(response).toEqual(badRequest(new InvalidParamError('statusCobranca')));
+        expect(spy).not.toBeCalled();
+    });
+
+    test('Deve repassar statusCobranca=PENDING ao LoadServicos', async () => {
+        const { sut, loadServicosStub } = makeSut();
+        const spy = jest.spyOn(loadServicosStub, 'load');
+        await sut.handle({ query: { statusCobranca: 'PENDING' } });
+        expect(spy).toHaveBeenCalledWith({ statusCobranca: 'PENDING' });
+    });
+
     test('Deve Retornar 200 com os valores corretos', async () => {
         const { sut } = makeSut();
         const pageFilter: PageFilter = { page: 1, size: 10 };

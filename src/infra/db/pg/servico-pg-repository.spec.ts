@@ -43,6 +43,13 @@ describe('Servico Postgres Repository', () => {
             expect(servicos.length).toEqual(wrapper.content.length);
         });
 
+        test('Deve excluir os servicos de excluirServicoIds', async () => {
+            const sut = makeSut();
+            const [excluido, ...restantes] = sortByLatestDate(servicos);
+            const wrapper = await sut.load({ params: { excluirServicoIds: [excluido.id_servico] } });
+            expect(wrapper.content.map((s) => s.id_servico)).toEqual(restantes.map((s) => s.id_servico));
+        });
+
         test('Deve retornar uma lista vazia caso não exista serviços', async () => {
             const sut = makeSut();
             jest.spyOn(sut, 'load').mockResolvedValueOnce({ content: [] });
