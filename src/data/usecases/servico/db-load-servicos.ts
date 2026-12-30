@@ -1,4 +1,8 @@
 import { logger } from '@/utils/logger';
+import {
+    LoadBillingsIntegration,
+    LoadBillingsIntegrationParams
+} from '@/data/protocols/client/billing-service/load-billings-integration';
 import { LoadServicos, LoadServicosParams } from '@/domain/usecases/servico/load-servicos';
 import { Wrapper } from '@/main/protocols/http-wrapper';
 import { IncludedItemModel, ServicoModel } from '@/domain/models/servico-model';
@@ -18,6 +22,11 @@ import { SetCacheRepository } from '@/data/protocols/cache/set-cache-repository'
 import { SERVICO_LIST_CACHE_KEY } from './servico-cache-key';
 import { toCarroModel, toMechanicModel } from '@/data/mappers/servico-mappers';
 
+// todos os status do billing menos PENDING (FAILED e REFUND nunca casam hoje); um status novo no billing precisa entrar aqui
+export const STATUS_COBRANCA_NAO_PENDENTES = ['COMPLETED', 'FAILED', 'LATE', 'CANCELED', 'REFUND', 'IN_PROGRESS'];
+// shortcut: teto de 100 x 1000 cobrancas, subir se a base passar disso (ou usar endpoint leve de order no billing)
+const MAX_PAGINAS_BILLING = 1000;
+
 export class DbLoadServicos implements LoadServicos {
     constructor(
         private readonly loadServicosRepository: LoadServicosRepository,
@@ -28,26 +37,32 @@ export class DbLoadServicos implements LoadServicos {
         private readonly loadMechanicsByIdServicoRepository: LoadMechanicsByIdServicoRepository,
         private readonly loadBillingByOrderIdIntegration: LoadBillingByOrderIdIntegration,
         private readonly getCacheRepository: GetCacheRepository,
-        private readonly setCacheRepository: SetCacheRepository
+        private readonly setCacheRepository: SetCacheRepository,
+        private readonly loadBillingsIntegration: LoadBillingsIntegration
     ) {}
 
     async load(params?: LoadServicosParams): Promise<Wrapper<ServicoModel[]>> {
         const filters: Filter<LoadServicosDbFilter> = {};
+        const apenasPendentes = params?.statusCobranca === 'PENDING';
         if (params) {
-            const { page, size, ...paramsWithoutPageFilter } = params;
+            const { page, size, statusCobranca, ...paramsWithoutPageFilter } = params;
             filters.params = paramsWithoutPageFilter;
             if (page && size) {
                 filters.pageFilter = { page, size };
             }
         }
+        // sem cache: o resultado depende de pagamentos que mudam no billing, e nada aqui invalida essa chave
         const cacheKey = this.generateCacheKey(params);
-        const cached = await this.getCacheRepository.get<Wrapper<ServicoModel[]>>(cacheKey);
+        const cached = apenasPendentes ? null : await this.getCacheRepository.get<Wrapper<ServicoModel[]>>(cacheKey);
         if (cached) {
             logger.info('usecase', `listar servicos: ${cached.content.length} carregados do cache`);
             return cached;
         }
 
         logger.info('usecase', 'listar servicos: cache vazio, buscando no banco');
+        if (apenasPendentes) {
+            filters.params.excluirServicoIds = await this.loadServicoIdsNaoPendentes();
+        }
         const loaded = await this.loadServicosRepository.load(filters);
         logger.info('usecase', `listar servicos: ${loaded.content.length} carregados do banco`);
         const servicos: Array<Promise<ServicoModel>> = loaded.content.map(async (item) => ({
@@ -65,11 +80,29 @@ export class DbLoadServicos implements LoadServicos {
             billing: await this.loadBillingByOrderId(item.id_servico),
             code: item.codigo
         }));
-        await this.setCacheRepository.set(cacheKey, {
-            content: await Promise.all(servicos),
-            pagination: loaded.pagination
-        });
+        if (!apenasPendentes) {
+            await this.setCacheRepository.set(cacheKey, {
+                content: await Promise.all(servicos),
+                pagination: loaded.pagination
+            });
+        }
         return { content: await Promise.all(servicos), pagination: loaded.pagination };
+    }
+
+    /** Ids dos servicos cuja cobranca existe e nao esta PENDING; quem fica de fora e PENDING ou nao tem cobranca. */
+    private async loadServicoIdsNaoPendentes(): Promise<number[]> {
+        const ids = new Set<number>();
+        const params: LoadBillingsIntegrationParams = { status: STATUS_COBRANCA_NAO_PENDENTES.join(','), size: 100 };
+        let lastPage = 1;
+        for (let page = 1; page <= lastPage && page <= MAX_PAGINAS_BILLING; page++) {
+            const wrapper = await this.loadBillingsIntegration.load({ ...params, page });
+            wrapper.content
+                .map((billing) => Number(billing.order))
+                .filter(Number.isInteger)
+                .forEach((id) => ids.add(id));
+            lastPage = wrapper.pagination?.lastPage ?? 1;
+        }
+        return [...ids];
     }
 
     private async loadCarroById(id: number): Promise<CarroModel> {

@@ -80,6 +80,12 @@ export class ServicoPgRepository
                 const carros = carroQuery.map((row) => row.id_carro);
                 query = query.andWhere('carro_id', 'in', carros);
             }
+            if (filters.params.excluirServicoIds?.length) {
+                // um unico binding (array literal) evita o limite de 65535 parametros do pg com listas grandes; ids ja validados como inteiros
+                query = query.whereRaw('id_servico <> ALL(?::int[])', [
+                    `{${filters.params.excluirServicoIds.join(',')}}`
+                ]);
+            }
             if (filters.params.code) {
                 query = query.andWhere({ codigo: filters.params.code });
             }
