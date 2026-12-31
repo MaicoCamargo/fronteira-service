@@ -12,9 +12,9 @@ export class LoadServicosController implements Controller {
         if (invalid) {
             return badRequest(new InvalidParamError(invalid));
         }
-        const { statusCobranca } = httpRequest.query ?? {};
-        if (statusCobranca !== undefined && statusCobranca !== 'PENDING') {
-            return badRequest(new InvalidParamError('statusCobranca'));
+        const { status } = httpRequest.query ?? {};
+        if (status !== undefined && status !== 'PENDING') {
+            return badRequest(new InvalidParamError('status'));
         }
         const params: LoadServicosParams = {
             ...httpRequest.query
