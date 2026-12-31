@@ -53,8 +53,8 @@ describe('DbLoadServicos Use Case', () => {
         expect(loadSpy).toHaveBeenCalled();
     });
 
-    describe('statusCobranca=PENDING', () => {
-        const pendentes = { page: 1, size: 10, statusCobranca: 'PENDING' } as LoadServicosParams;
+    describe('status=PENDING', () => {
+        const pendentes = { page: 1, size: 10, status: 'PENDING' } as LoadServicosParams;
 
         test('Deve pedir ao billing todos os status menos PENDING e excluir esses servicos da listagem', async () => {
             const { sut, loadBillingsIntegrationStub, loadServicosRepositoryStub } = makeSut();

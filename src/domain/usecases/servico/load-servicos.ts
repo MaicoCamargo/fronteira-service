@@ -10,7 +10,7 @@ export interface LoadServicosParams extends PageFilter {
     endDate?: Date;
     clientes?: number[];
     /** Unico valor aceito: PENDING (cobranca pendente ou servico sem cobranca). */
-    statusCobranca?: string;
+    status?: string;
     code: string;
 }
 

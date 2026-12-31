@@ -43,9 +43,9 @@ export class DbLoadServicos implements LoadServicos {
 
     async load(params?: LoadServicosParams): Promise<Wrapper<ServicoModel[]>> {
         const filters: Filter<LoadServicosDbFilter> = {};
-        const apenasPendentes = params?.statusCobranca === 'PENDING';
+        const apenasPendentes = params?.status === 'PENDING';
         if (params) {
-            const { page, size, statusCobranca, ...paramsWithoutPageFilter } = params;
+            const { page, size, status, ...paramsWithoutPageFilter } = params;
             filters.params = paramsWithoutPageFilter;
             if (page && size) {
                 filters.pageFilter = { page, size };
